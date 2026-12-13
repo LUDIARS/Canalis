@@ -47,6 +47,7 @@ std::vector<core::RawRecord> notion_public(const Json& c) {
     config.options.timeout = opt_int(o, "timeout");
     config.options.scroll_delay = opt_int(o, "scrollDelay");
     config.options.max_scrolls = opt_small(o, "maxScrolls");
+    config.options.strict_scroll = json_opt_bool(o, "strictScroll");
     return crawl::notion_public::NotionPublicSource().crawl(config);
 }
 

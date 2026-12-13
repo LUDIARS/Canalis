@@ -9,6 +9,7 @@
 #include "canalis/config/store.hpp"
 #include "canalis/crawl/notion/crawl.hpp"
 #include "canalis/crawl/notion_public/source.hpp"
+#include "canalis/crawl/steam/app_reviews.hpp"
 #include "canalis/crawl/website/source.hpp"
 #include "canalis/save/raw_writer.hpp"
 #include "cli/adapters.hpp"
@@ -16,7 +17,8 @@
 namespace canalis::cli {
 namespace {
 
-constexpr std::string_view kCommands = "commands: notion-crawl, config, crawl, notion-public-crawl, website-parse\n";
+constexpr std::string_view kCommands =
+    "commands: notion-crawl, config, crawl, notion-public-crawl, website-parse, steam-review-summary\n";
 constexpr std::string_view kConfigUsage = "usage:\n"
                                           "  canalis config set notion.token [value]\n"
                                           "  canalis config set notion.version <value>\n"
@@ -230,7 +232,7 @@ int crawl_command(const std::vector<std::string>& args, const Io& io) {
 int notion_public_crawl(const std::vector<std::string>& args, const Io& io) {
     constexpr std::string_view usage =
         "usage: canalis notion-public-crawl <url> [--max-depth N] [--max-pages N] [--timeout ms] [--scroll-delay ms] "
-        "[--max-scrolls N]\n";
+        "[--max-scrolls N] [--strict-scroll]\n";
     std::optional<std::string> url;
     crawl::notion_public::NotionPublicPageCrawlOptions options;
     for (std::size_t i = 0; i < args.size(); ++i) {
@@ -247,6 +249,8 @@ int notion_public_crawl(const std::vector<std::string>& args, const Io& io) {
             else if (a == "--max-scrolls") options.page.max_scrolls = *small;
             else if (a == "--timeout") options.page.timeout = *n;
             else options.page.scroll_delay = *n;
+        } else if (a == "--strict-scroll") {
+            options.page.strict_scroll = true;
         } else if (!str::starts_with(a, "--")) {
             url = a;
         }
@@ -284,6 +288,31 @@ int website_parse(const std::vector<std::string>& args, const Io& io) {
     return 0;
 }
 
+// ─── steam-review-summary ──────────────────────────────────────
+
+int steam_review_summary(const std::vector<std::string>& args, const Io& io) {
+    constexpr std::string_view usage = "usage: canalis steam-review-summary --app-id <N> [--polite-delay ms]\n";
+    std::optional<std::int64_t> app_id;
+    crawl::steam::SteamHttpOptions http;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const std::string& a = args[i];
+        if (a != "--app-id" && a != "--polite-delay") continue;
+        const auto n = int_arg(args, i);
+        if (!n || *n < (a == "--app-id" ? 1 : 0)) {
+            io.err(std::string(usage));
+            return 2;
+        }
+        if (a == "--app-id") app_id = *n;
+        else http.polite_delay_ms = *n;
+    }
+    if (!app_id) {
+        io.err(std::string(usage));
+        return 2;
+    }
+    io.out(json_stringify(crawl::steam::fetch_app_review_summary(http, *app_id)) + "\n");
+    return 0;
+}
+
 int run(const std::vector<std::string>& args, const Io& io) {
     const std::string command = args.empty() ? "" : args[0];
     const std::vector<std::string> rest(args.begin() + (args.empty() ? 0 : 1), args.end());
@@ -292,6 +321,7 @@ int run(const std::vector<std::string>& args, const Io& io) {
     if (command == "crawl") return crawl_command(rest, io);
     if (command == "notion-public-crawl") return notion_public_crawl(rest, io);
     if (command == "website-parse") return website_parse(rest, io);
+    if (command == "steam-review-summary") return steam_review_summary(rest, io);
     io.err(std::string(kCommands));
     return 2;
 }

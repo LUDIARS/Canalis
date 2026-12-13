@@ -13,7 +13,7 @@
 ## notion-public (公開 Notion ページ / Playwright)
 
 - adapter: `NotionPublicSource` (`PlaywrightFetcher` でブラウザレンダリング)。token 不要。
-- config: `{ url, options?: { timeout=30000, scrollDelay=800, maxScrolls=15 } }`。
+- config: `{ url, options?: { timeout=30000, scrollDelay=800, maxScrolls=15, strictScroll=false } }`。`strictScroll` は C++ 版のみ (spec/interface/cli.md)。
 - 前提: Playwright (Chromium) 実行環境が要る ([setup/installation.md](../setup/installation.md))。スクロールで遅延ロードを取り込む。
 
 ## youtube (YouTube Data API v3)

@@ -41,17 +41,32 @@ bool wait_for_content(cdp::Page& page, std::int64_t timeout_ms) {
 /** スクロールで lazy-load のブロックを展開する (高さが変わらなくなるか max_scrolls 回まで)。最後に先頭へ戻す。 */
 void scroll_to_bottom(cdp::Page& page, const FetchPageOptions& options) {
     const milliseconds timeout(options.timeout);
-    const std::string height = "document.documentElement.scrollHeight";
-    for (int i = 0; i < options.max_scrolls; ++i) {
-        const Json prev = page.evaluate(height, timeout);
-        page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)", timeout);
-        sleep_ms(options.scroll_delay);
-        if (page.evaluate(height, timeout) == prev) break;
-    }
+    scroll_until_settled(
+        [&] { return page.evaluate("document.documentElement.scrollHeight", timeout); },
+        [&] {
+            page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)", timeout);
+            sleep_ms(options.scroll_delay);
+        },
+        options);
     page.evaluate("window.scrollTo(0, 0)", timeout);
 }
 
 } // namespace
+
+void scroll_until_settled(const std::function<Json()>& measure, const std::function<void()>& scroll,
+                          const FetchPageOptions& options) {
+    const int needed = options.strict_scroll ? 2 : 1;
+    int stable = 0;
+    for (int i = 0; i < options.max_scrolls; ++i) {
+        const Json before = measure();
+        scroll();
+        stable = measure() == before ? stable + 1 : 0;
+        if (stable >= needed) return;
+    }
+    if (options.strict_scroll)
+        throw std::runtime_error("notion-public: scroll limit (" + std::to_string(options.max_scrolls) +
+                                 ") reached before the page height settled; the full text was not loaded");
+}
 
 bool is_bot_challenge_title(std::string_view title) {
     const std::string t = str::trim(title);

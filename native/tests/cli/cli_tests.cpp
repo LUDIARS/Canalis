@@ -56,9 +56,21 @@ struct TempConfig {
 TEST_CASE("未知のコマンドは使えるコマンドの一覧を出して exit 2") {
     Captured c;
     CHECK_EQ(run(c, {}), 2);
-    CHECK_EQ(c.err, std::string("commands: notion-crawl, config, crawl, notion-public-crawl, website-parse\n"));
+    CHECK_EQ(c.err, std::string("commands: notion-crawl, config, crawl, notion-public-crawl, website-parse, "
+                                "steam-review-summary\n"));
     Captured d;
     CHECK_EQ(run(d, {"nope"}), 2);
+}
+
+TEST_CASE("steam-review-summary: --app-id が無い・正の整数でなければ exit 2 (取得はしない)") {
+    for (const std::vector<std::string>& args :
+         {std::vector<std::string>{"steam-review-summary"}, {"steam-review-summary", "--app-id"},
+          {"steam-review-summary", "--app-id", "0"}, {"steam-review-summary", "--app-id", "x"},
+          {"steam-review-summary", "--app-id", "10", "--polite-delay", "-1"}}) {
+        Captured c;
+        CHECK_EQ(run(c, args), 2);
+        CHECK(c.err.find("usage: canalis steam-review-summary") != std::string::npos);
+    }
 }
 
 TEST_CASE("notion-crawl: databaseId 無し・数でない --max-depth・token 無しは exit 2") {
@@ -156,6 +168,10 @@ TEST_CASE("notion-public-crawl: 引数の誤りは exit 2、loopback は取得�
     const Json out = parse_json_or_throw(c.out);
     CHECK(json_array(out, "pages").empty());
     CHECK(json_string(json_array(out, "errors").at(0), "message").find("取得しません") != std::string::npos);
+    // --strict-scroll は値を取らないフラグ (URL を値として食べない)
+    Captured d;
+    CHECK_EQ(run(d, {"notion-public-crawl", "--strict-scroll", "http://127.0.0.1:1/x"}), 0);
+    CHECK_EQ(json_string(parse_json_or_throw(d.out), "rootUrl"), std::string("http://127.0.0.1:1/x"));
 }
 
 TEST_CASE("実行ファイル: 終了コードと標準入出力") {

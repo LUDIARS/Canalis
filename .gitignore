@@ -17,3 +17,6 @@ __pycache__/
 # C++ 版のビルド出力
 /native/build/
 /build/
+/build-verify/
+# Anatomia / Revisor の実行ログ
+/logs/

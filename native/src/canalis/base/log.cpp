@@ -4,7 +4,6 @@
 #include <map>
 #include <mutex>
 
-#include "canalis/base/strings.hpp"
 #include "canalis/base/time.hpp"
 
 namespace canalis::log {
@@ -23,15 +22,6 @@ Registry& registry() {
 }
 
 thread_local bool in_sink = false;
-
-constexpr std::size_t kMaxMsgBytes = 64 * 1024;
-
-std::string truncate_msg(std::string_view s) {
-    if (s.size() <= kMaxMsgBytes) return std::string(s);
-    // vestigium: 先頭 (max-32) バイトを UTF-8 として読み、「…(truncated N)」を付ける。
-    std::string cut = str::sanitize_utf8(s.substr(0, kMaxMsgBytes - 32));
-    return cut + "\xE2\x80\xA6(truncated " + std::to_string(s.size() - (kMaxMsgBytes - 32)) + ")";
-}
 
 } // namespace
 

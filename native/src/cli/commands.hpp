@@ -7,6 +7,7 @@
 //   canalis crawl <adapter> --config <JSON | @file>          (C++ 版で追加: RawRecord を 1 行 1 件の JSON で標準出力へ)
 //   canalis notion-public-crawl <url> [--max-depth N] ...    (C++ 版で追加: crawlPublicPages の結果を 1 行の JSON で)
 //   canalis website-parse --url <url>                         (C++ 版で追加: 標準入力の HTML を fallback パーサで解析)
+//   canalis steam-review-summary --app-id <N>                 (C++ 版で追加: fetchAppReviewSummary の結果を 1 行の JSON で)
 #include <cstddef>
 #include <functional>
 #include <optional>
@@ -35,5 +36,6 @@ int config_command(const std::vector<std::string>& args, const Io& io);
 int crawl_command(const std::vector<std::string>& args, const Io& io);
 int notion_public_crawl(const std::vector<std::string>& args, const Io& io);
 int website_parse(const std::vector<std::string>& args, const Io& io);
+int steam_review_summary(const std::vector<std::string>& args, const Io& io);
 
 } // namespace canalis::cli

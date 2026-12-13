@@ -16,6 +16,7 @@ FetchPageOptions resolve_options(const NotionPublicCrawlOptions& options) {
     out.timeout = options.timeout.value_or(30'000);
     out.scroll_delay = options.scroll_delay.value_or(800);
     out.max_scrolls = options.max_scrolls.value_or(15);
+    out.strict_scroll = options.strict_scroll.value_or(false);
     return out;
 }
 

@@ -12,6 +12,9 @@
 namespace canalis::cdp {
 namespace {
 
+constexpr int kViewportWidth = 1280;
+constexpr int kViewportHeight = 720;
+
 std::vector<std::string> candidate_paths() {
     std::vector<std::string> out;
 #ifdef _WIN32
@@ -119,6 +122,11 @@ std::unique_ptr<Page> Browser::new_page(std::chrono::milliseconds timeout) {
     if (session_id.empty()) throw CdpError("cdp: Target.attachToTarget returned no sessionId");
     auto page = std::make_unique<Page>(Page::Key{}, *client_, target_id, session_id);
     client_->call("Page.enable", Json::object(), timeout, session_id);
+    // Playwright の newPage と同じ表示領域 (1280x720)。Notion は表示領域に入ったブロックから描画するので、
+    // headless の既定 (800x600) のままだと末尾のブロックが描画されないまま抽出することがある。
+    client_->call("Emulation.setDeviceMetricsOverride",
+                  Json{{"width", kViewportWidth}, {"height", kViewportHeight}, {"deviceScaleFactor", 1}, {"mobile", false}},
+                  timeout, session_id);
     return page;
 }
 

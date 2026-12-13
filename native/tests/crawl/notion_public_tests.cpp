@@ -2,6 +2,7 @@
 // ブラウザは起動しない (偽の PageFetcher を使う)。
 #include "check.hpp"
 
+#include <algorithm>
 #include <map>
 
 #include "canalis/crawl/notion_public/extract.hpp"
@@ -176,6 +177,59 @@ TEST_CASE("extraction_from_json は形の違う値を弾き、links の有無を
     CHECK_EQ(e.links->size(), std::size_t{1});
     CHECK(!extraction_from_json(parse_json_or_throw("{\"title\":\"T\",\"blocks\":[]}")).links.has_value());
     CHECK_THROWS(extraction_from_json(Json("x")));
+}
+
+namespace {
+
+/** 決めた高さの並びを返す偽のページ。scroll のたびに次の高さへ進む。 */
+struct FakeHeights {
+    std::vector<int> heights;
+    std::size_t at = 0;
+    int scrolls = 0;
+    Json measure() const { return Json(heights[std::min(at, heights.size() - 1)]); }
+    void scroll() {
+        ++scrolls;
+        ++at;
+    }
+};
+
+void run_scroll(FakeHeights& page, const FetchPageOptions& options) {
+    scroll_until_settled([&] { return page.measure(); }, [&] { page.scroll(); }, options);
+}
+
+} // namespace
+
+TEST_CASE("scroll_until_settled: 既定は高さが 1 回変わらなければ止め、上限でも例外にしない") {
+    FetchPageOptions options;
+    options.max_scrolls = 5;
+    FakeHeights settles{{100, 200, 200, 300}};
+    run_scroll(settles, options);
+    CHECK_EQ(settles.scrolls, 2);
+
+    FakeHeights grows{{1, 2, 3, 4, 5, 6, 7, 8}};
+    run_scroll(grows, options);
+    CHECK_EQ(grows.scrolls, 5);
+}
+
+TEST_CASE("scroll_until_settled: strict は高さが 2 回続けて変わらないまで続け、上限で例外") {
+    FetchPageOptions options;
+    options.max_scrolls = 6;
+    options.strict_scroll = true;
+    // 1 回止まって (200→200) また伸びる (→300) ページは、既定なら途中で止まるが strict は最後まで取る
+    FakeHeights pause{{100, 200, 200, 300, 300, 300}};
+    run_scroll(pause, options);
+    CHECK_EQ(pause.scrolls, 5);
+
+    FakeHeights grows{{1, 2, 3, 4, 5, 6, 7, 8}};
+    CHECK_THROWS(run_scroll(grows, options));
+    CHECK_EQ(grows.scrolls, 6);
+}
+
+TEST_CASE("resolve_options: strictScroll の既定は false") {
+    CHECK(!resolve_options({}).strict_scroll);
+    NotionPublicCrawlOptions o;
+    o.strict_scroll = true;
+    CHECK(resolve_options(o).strict_scroll);
 }
 
 TEST_CASE("抽出の式は extract.ts の関数を即時に呼ぶ形") {

@@ -17,6 +17,11 @@ struct NotionPublicCrawlOptions {
     std::optional<std::int64_t> scroll_delay;
     /** 最大スクロール回数。既定 15。 */
     std::optional<int> max_scrolls;
+    /**
+     * 全文を取り切ることを求めるか。既定 false (高さが 1 回変わらなければ止め、上限に達しても黙って続ける)。
+     * true のときは高さが 2 回続けて変わらないまでスクロールし、max_scrolls に達したら例外にする。
+     */
+    std::optional<bool> strict_scroll;
 };
 
 struct NotionPublicSourceConfig {
@@ -30,6 +35,7 @@ struct FetchPageOptions {
     std::int64_t timeout = 30'000;
     std::int64_t scroll_delay = 800;
     int max_scrolls = 15;
+    bool strict_scroll = false;
 };
 
 /** NotionPublicCrawlOptions に既定値を入れる。 */

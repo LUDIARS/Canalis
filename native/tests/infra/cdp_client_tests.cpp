@@ -141,6 +141,11 @@ TEST_CASE("Browser / Page: タブを開き、移動して評価し、閉じる")
     CHECK_EQ(methods.at(1), std::string("Target.attachToTarget"));
     CHECK_EQ(methods.at(2), std::string("Page.enable"));
     CHECK_EQ(json_string(raw->requests.at(2), "sessionId"), std::string("S1"));
+    // 表示領域は Playwright の既定と同じ 1280x720
+    CHECK_EQ(methods.at(3), std::string("Emulation.setDeviceMetricsOverride"));
+    CHECK_EQ(json_object(raw->requests.at(3), "params").at("width"), Json(1280));
+    CHECK_EQ(json_object(raw->requests.at(3), "params").at("height"), Json(720));
+    CHECK_EQ(json_string(raw->requests.at(3), "sessionId"), std::string("S1"));
     CHECK(json_bool(json_object(raw->requests.at(1), "params"), "flatten"));
     CHECK_EQ(methods.back(), std::string("Target.closeTarget"));
 }
