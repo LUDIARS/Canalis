@@ -31,6 +31,15 @@ if(WIN32)
   target_link_libraries(canalis_infra PRIVATE crypt32)
 endif()
 canalis_target_warnings(canalis_infra)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  # GCC 13 の -O3 は Boost.Asio の basic_resolver_results::create (名前解決の結果を endpoint へ memcpy する)
+  # をインライン展開した後、glibc の memcpy の検査で -Warray-bounds の誤検知を出す。警告の場所が glibc の
+  # ヘッダなので -isystem では消えない。Boost の解決結果を扱うこの 2 単位だけで外す。
+  set_source_files_properties(
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/canalis/infra/http_attempt_plain.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/canalis/infra/http_attempt_tls.cpp
+    PROPERTIES COMPILE_OPTIONS -Wno-array-bounds)
+endif()
 lorica_harden_target(canalis_infra)
 
 # config: 暗号化 config (src/config の移植)。
