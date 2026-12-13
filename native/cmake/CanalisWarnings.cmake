@@ -15,6 +15,12 @@ function(canalis_target_warnings target)
       # -Wmaybe-uninitialized の誤検知を出す (GCC PR 80635 系。sql::Value や optional<vector> で多数)。
       # この診断だけを GCC で外す。未初期化の読みは Debug の -Wall / Clang / MSVC (/W4) と ASan で見る。
       target_compile_options(${target} PRIVATE -Wno-maybe-uninitialized)
+      # GCC 13 の -Wdangling-reference は、参照を返す関数に一時オブジェクトを渡しただけで警告する
+      # (GCC PR 107532)。json_object(obj, "key") のように第 1 引数の要素を返す呼び出しが全部これに当たる。
+      # 寿命の誤りは Clang / MSVC と ASan で見る。
+      if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 13)
+        target_compile_options(${target} PRIVATE -Wno-dangling-reference)
+      endif()
     endif()
     if(CANALIS_WARNINGS_AS_ERRORS)
       target_compile_options(${target} PRIVATE -Werror)
