@@ -11,7 +11,7 @@ namespace canalis::crawl::notion_public {
 /**
  * ブラウザで評価する式 (extractPageContent を呼んだ結果の object を返す)。
  * extract.ts の extractPageContent をブラウザ用の JS のまま埋め込んだもの (型注釈だけを外した)。
- * extract.ts を変えたらここも同じに直す (TS 版を退役するまで両方を持つ)。
+ * TS 版は v0.9.0 を最後に退役したので、抽出の正本はこの埋め込み JS (extract.cpp) だけになった。
  */
 std::string_view extract_page_content_expression();
 

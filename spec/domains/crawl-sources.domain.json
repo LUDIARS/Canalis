@@ -5,7 +5,7 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/crawl/(?!steam/)(?:.*/)?[^/]+$"
+      "pathPattern": "(^|/)native/src/canalis/crawl/(?!steam/)(?:.*/)?[^/]+$"
     }
   ]
 }

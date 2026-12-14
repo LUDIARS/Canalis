@@ -5,7 +5,7 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)(src/crawl/steam/(types|http|app-reviews|new-releases|user-reviews|source|index)\\.ts|test/steam-source\\.test\\.ts)$"
+      "pathPattern": "(^|/)native/(src/canalis/crawl/steam/[^/]+|tests/crawl/steam_tests\\.cpp)$"
     }
   ],
   "specRefs": [

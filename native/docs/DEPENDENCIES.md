@@ -1,4 +1,4 @@
-# C++ 版の依存と取り込みの検査
+# 依存と取り込みの検査
 
 設計: `spec/plan/cpp-port.md` §5。宣言は `native/cmake/CanalisDependencies.cmake` だけに置く。
 版とハッシュは Discutere native (`Discutere/native/cmake/DiDependencies.cmake`、検査は `Discutere/native/docs/INVENTORY.md` §1) と同じにした。
@@ -23,7 +23,7 @@ LUDIARS の中で同じ版を使い、検査を一度で済ませるため。
    受け入れ済みの版 (Discutere native) から版の差は無い。
 3. 通信: どの依存もそれ自身では通信しない。外部への通信は Canalis のコード (`canalis/infra/http_client`) が、取得元 (Notion・Steam など) に対してだけ行う。
 4. 不要な通信: 無い。
-5. 依存の整理: TS 版の playwright・js-yaml は不要になる (spec/plan/cpp-port.md §8 D2・D3)。Discutere が使っている SQLite は Canalis では使わないので入れていない。
+5. 依存の整理: TS 版 (v0.9.0 で退役) が使っていた playwright・js-yaml は使わない (spec/plan/cpp-port.md §8 D2・D3)。Discutere が使っている SQLite は Canalis では使わないので入れていない。
 6. メモリ安全: 第三者のコードには警告を課さない (`CanalisWarnings.cmake`)。Canalis のコードは `/W4 /WX`・`-Wall -Wextra -Wpedantic -Werror` と `lorica_harden_target` を通す。
    外部入力 (HTTP 応答・JSON・config・子プロセス出力) は確保の前に上限をかける (PORTING の規則)。
 

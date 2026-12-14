@@ -1,23 +1,17 @@
 {
   "name": "service-runtime",
-  "description": "プロセスとしての Canalis。 CLI 入口、 設定、 テスト土台。",
+  "description": "プロセスとしての Canalis。 実行ファイル canalis の CLI 入口、 設定 (暗号化 config)、 公開サイト (docs/)。",
   "presetRules": [],
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/(?:cli|index)\\.ts$"
+      "pathPattern": "(^|/)native/src/cli/(?:.*/)?[^/]+$"
     },
     {
-      "pathPattern": "(^|/)src/config/(?:.*/)?[^/]+$"
+      "pathPattern": "(^|/)native/src/canalis/config/(?:.*/)?[^/]+$"
     },
     {
-      "pathPattern": "(^|/)test/(?!steam-source\\.test\\.ts$)(?:.*/)?[^/]+$"
-    },
-    {
-      "pathPattern": "(^|/)src/(?!cli\\.ts$|index\\.ts$)[^/]+$"
-    },
-    {
-      "pathPattern": "(^|/)docs/(?:.*/)?[^/]+$"
+      "pathPattern": "^docs/(?:.*/)?[^/]+$"
     }
   ]
 }

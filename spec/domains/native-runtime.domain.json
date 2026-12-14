@@ -1,11 +1,11 @@
 {
   "name": "native-runtime",
-  "description": "C++ 版の Canalis (native/)。 TS 版 (src/) を C++20 へ移す。 土台 (JSON・文字列・時刻・ログ・環境・ファイル・URL・子プロセス・暗号)、 外部への HTTP クライアント、 CDP pipe のブラウザ操作、 暗号化 config、 ①Crawl adapter (website・notion-public・notion・youtube・reddit・discord・steam)、 runner・manifest、 ③Save の writer (raw JSONL・Postgres・Kuzu・FT)、 opt-in の llm、 CLI、 CMake と依存の固定、 ctest。 設計は spec/plan/cpp-port.md。",
+  "description": "Canalis の C++ の土台とビルド (native/)。 base (JSON・文字列・時刻・ログ・環境・ファイル・URL・子プロセス・暗号)、 infra (外部への HTTP クライアント、 CDP pipe のブラウザ操作)、 CMake と依存の固定、 ctest のテスト。 adapter・writer・runner・llm・config・CLI はそれぞれのドメインに属する。 C++ 化の経緯は spec/plan/cpp-port.md。",
   "presetRules": [],
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)native/(?:.*/)?[^/]+$"
+      "pathPattern": "(^|/)native/(?!src/canalis/(?:core|save|runner|crawl|llm|config)/|src/cli/|tests/crawl/steam_tests\\.cpp$)(?:.*/)?[^/]+$"
     }
   ],
   "specRefs": [
@@ -14,6 +14,7 @@
     "段階 2: notion-public (CDP pipe のブラウザ) と website",
     "段階 3: notion (公式 API)・raw JSONL sink・CLI (interface: CLI 起動契約)",
     "段階 4: steam・discord・reddit・youtube (feature: ① Crawl ステージ)",
-    "段階 5: runner・manifest (JSON)・save の writer・llm (feature: パイプライン全体像 / ③ Save ステージ / ② Transform ステージ)"
+    "段階 5: runner・manifest (JSON)・save の writer・llm (feature: パイプライン全体像 / ③ Save ステージ / ② Transform ステージ)",
+    "段階 6・7: 利用者の切り替えと TS 版の退役 (setup: インストール / ビルド / 配布)"
   ]
 }

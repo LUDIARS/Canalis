@@ -2,27 +2,30 @@
 
 ## 目的
 
-②が出した最終形エンベロープ (または①の `RawRecord[]`) を保存先へ **verbatim** 書き込む汎用ステージ。
-writer (`Sink` 実装) を足せば保存先が増える。実体は `src/save/`。
+②が出した最終形エンベロープ (または①の `RawRecord` の列) を保存先へ **verbatim** 書き込む汎用ステージ。
+writer (`Sink` 実装) を足せば保存先が増える。実体は `native/src/canalis/save/`。
 
 ## 契約 (`Sink`)
 
-```ts
-interface Sink<P = unknown> {
-  readonly name: string;
-  readonly accepts: SinkKind;   // 'raw' | 'rdb' | 'kg' | 'ft' — runner のルーティングに使う
-  write(payload: P): Promise<void>;
-}
+```cpp
+// native/src/canalis/core/pipeline.hpp
+class Sink {
+public:
+    virtual std::string_view name() const = 0;
+    virtual std::string_view accepts() const = 0;                  // "raw" | "rdb" | "kg" | "ft" — runner のルーティングに使う
+    virtual void write_raw(const std::vector<RawRecord>& records);  // accepts() == "raw" の sink が受ける
+    virtual void write_batch(const SinkBatch& batch);              // それ以外の sink が受ける
+};
 ```
 
-runner は `manifest.save[].accepts` と sink の `accepts` 一致を要求し、`batch.kind === accepts` の
-バッチだけを各 sink へ振り分ける (不一致は throw)。
+runner は `manifest.save[].accepts` と sink の `accepts()` 一致を要求し、`batch.kind == accepts` の
+バッチだけを各 sink へ振り分ける (不一致は `std::runtime_error`)。
 
 ## 実装済 writer (実物)
 
 | writer | `accepts` | 受け取り | 保存先 | DB ドライバ |
 |---|---|---|---|---|
-| `JsonlRawSink` | `raw` | `RawRecord[]` | JSONL ファイル | なし (node fs のみ) |
+| `JsonlRawSink` | `raw` | `RawRecord` の列 | JSONL ファイル | なし (ファイル書き込みのみ) |
 | `PostgresSink` | `rdb` | `RdbBatch` | Postgres | `SqlExecutor` を注入 |
 | `KuzuSink` | `kg` | `KgBatch` | Kuzu (グラフ DB) | `CypherExecutor` を注入 |
 | `FtSink` | `ft` | `FtBatch` | 学習データセット + runner 起動 | runner を注入 ([feature/ft-import.md](./ft-import.md)) |
@@ -37,7 +40,7 @@ runner は `manifest.save[].accepts` と sink の `accepts` 一致を要求し�
 
 ## 制約 / 現状
 
-- postgres / kuzu の実 DB 結合テストは `test/save/` にあり (kuzu=in-process embedded、postgres=`TEST_POSTGRES_URL` 未設定時 skip)。
+- テスト (`native/tests/save/`) は生成した SQL / Cypher と、注入した実行関数への受け渡しまで。実 DB との結合テストは無い。
   本番接続コードは consumer 側 executor 実装に依存。
 
 関連: [data/sink-envelope.md](../data/sink-envelope.md) / [data/raw-jsonl-store.md](../data/raw-jsonl-store.md) / [interface/sink-executors.md](../interface/sink-executors.md)

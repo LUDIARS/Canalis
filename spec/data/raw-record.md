@@ -3,20 +3,20 @@
 ①Crawl が出力し、②Transform と raw sink の両方が受け取る source 非依存の正規化生レコード。
 永続化形態は JSONL (`JsonlRawSink` が 1 行 1 レコードで書き出す → §[data/raw-jsonl-store.md](./raw-jsonl-store.md))。
 
-正本: `src/core/raw-record.ts` の `RawRecord`。
+正本: `native/src/canalis/core/raw_record.hpp` の `core::RawRecord` (C++ のメンバは snake_case、JSON のキーは下表の camelCase。`to_json` / `raw_record_from_json`)。
 
 ## フィールド
 
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
-| `source` | `string` | ✅ | 取得元の種別。`"notion"` / `"notion-public"` / `"youtube"` / `"reddit"` / `"website"` / `"discord"` |
+| `source` | `string` | ✅ | 取得元の種別。`"notion"` / `"notion-public"` / `"youtube"` / `"reddit"` / `"website"` / `"discord"` / steam 系 |
 | `sourceId` | `string` | ✅ | source 内で一意な ID (dedup キー)。例: Notion page id / YouTube comment thread id / Reddit fullname (`t3_…`/`t1_…`) / Discord message・channel・thread id / website は `hostname+pathname` |
 | `fetchedAt` | `string` | ✅ | 取得時刻 (ISO8601 / UTC)。source 内で同一バッチは同一値 |
 | `url` | `string?` | | 元 URL |
 | `title` | `string?` | | タイトル / 見出し |
 | `text` | `string?` | | 正規化した本文テキスト (Markdown 等)。②の主入力 |
-| `raw` | `unknown` | ✅ | source ネイティブの原データを verbatim 保持 (replay / 監査用) |
-| `meta` | `Record<string, unknown>?` | | source 固有の補助情報 |
+| `raw` | 任意の JSON | ✅ | source ネイティブの原データを verbatim 保持 (replay / 監査用) |
+| `meta` | object? | | source 固有の補助情報 |
 
 ## source 別 raw / meta の中身 (実装裏取り)
 

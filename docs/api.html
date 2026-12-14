@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>API リファレンス — Canalis (Ci)</title>
-<meta name="description" content="Canalis の公開 API（型・関数・クラス・CLI）。トグルで詳細とパラメータを展開。" />
+<meta name="description" content="Canalis の実行ファイル canalis のコマンドと C++ の公開ヘッダ。トグルで詳細を展開。" />
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -21,402 +21,42 @@
   <header style="padding:24px 0 6px">
     <h1 style="font-size:30px;margin:0 0 6px">API リファレンス</h1>
     <p class="sub" style="color:var(--fg-dim)">
-      公開 API（<code>@ludiars/canalis</code> とサブパス）。各項目をクリックすると詳細とパラメータを展開できる。
+      実行ファイル <code>canalis</code> のコマンドと、C++ から組み込むときの公開ヘッダ（<code>native/src/canalis/</code>）。各項目をクリックすると詳細を展開できる。
+      引数と終了コードの正本は <code>spec/interface/cli.md</code>。
     </p>
   </header>
 
-  <h2 id="entrypoints">エントリポイント（サブパス）</h2>
+  <h2 id="entrypoints">入口</h2>
   <table>
-    <thead><tr><th>import</th><th>内容</th></tr></thead>
+    <thead><tr><th>入口</th><th>内容</th></tr></thead>
     <tbody>
-      <tr><td><span class="subpath">@ludiars/canalis</span></td><td>core 契約 + 全 crawl adapter + save writer + runner + config（root 集約）</td></tr>
-      <tr><td><span class="subpath">@ludiars/canalis/core</span></td><td>契約のみ（型・interface・loadManifest）</td></tr>
-      <tr><td><span class="subpath">@ludiars/canalis/notion</span> 他</td><td>個別 crawl adapter（notion / notion-public / youtube / reddit / website / discord）</td></tr>
-      <tr><td><span class="subpath">@ludiars/canalis/save</span></td><td>③ writer（raw / postgres / kuzu / ft）</td></tr>
-      <tr><td><span class="subpath">@ludiars/canalis/llm</span></td><td>opt-in 推論カスケード + ローカル LLM executor（root には含めない）</td></tr>
+      <tr><td><span class="subpath">canalis</span>（実行ファイル）</td><td>GitHub Release の <code>canalis-windows-x64.zip</code> / <code>canalis-linux-x64.tar.gz</code>（<code>&lt;asset&gt;.sha256</code> と照合して展開）、またはソースから CMake でビルドした <code>build/bin/canalis</code>。Node などの別言語からは子プロセスで呼ぶ。</td></tr>
+      <tr><td><span class="subpath">canalis::core</span></td><td>契約（<code>RawRecord</code>・<code>Source</code> / <code>Transform</code> / <code>Sink</code>・エンベロープ・manifest）。</td></tr>
+      <tr><td><span class="subpath">canalis::crawl</span></td><td>① adapter（website / notion-public / notion / youtube / reddit / discord / steam）。</td></tr>
+      <tr><td><span class="subpath">canalis::save</span></td><td>③ writer（raw JSONL / postgres / kuzu / ft）。</td></tr>
+      <tr><td><span class="subpath">canalis::runner</span></td><td>manifest を解釈して 3 ステージを動かす <code>run_pipeline</code>。</td></tr>
+      <tr><td><span class="subpath">canalis::config</span></td><td>暗号化 config（<code>config.json</code>）。</td></tr>
+      <tr><td><span class="subpath">canalis::llm</span></td><td>opt-in 推論カスケード + ローカル LLM executor（core / crawl / save からは使わない）。</td></tr>
     </tbody>
   </table>
+  <p>C++ からは Canalis を submodule にして <code>add_subdirectory(lib/canalis/native …)</code> し、上のターゲットをリンクする（<code>native/README.md</code>）。
+  非同期は使わず、呼んだスレッドで待つ。失敗は例外（<code>std::runtime_error</code> など）。</p>
 
   <div class="api-toolbar">
-    <input id="filter" type="text" placeholder="API をフィルタ（例: Source, Sink, reddit, executor …）" />
+    <input id="filter" type="text" placeholder="API をフィルタ（例: crawl, Sink, reddit, executor …）" />
     <button id="expandAll">すべて展開</button>
     <button id="collapseAll">すべて閉じる</button>
   </div>
 
-  <!-- =================== CORE =================== -->
-  <h2 id="core">core — 契約 <span class="pill core">core</span></h2>
-  <div class="api-group">
-
-    <details class="api-item" data-k="Source interface crawl">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">interface</span> Source&lt;C&gt; · name; crawl(config: C): Promise&lt;RawRecord[]&gt;</span></summary>
-      <div class="body">
-        <p>①Crawl の抽象契約。取得元から <code>RawRecord[]</code> を得る。adapter はこれを実装する。</p>
-        <table><thead><tr><th>メンバ</th><th>型</th><th>説明</th></tr></thead><tbody>
-          <tr><td><code>name</code></td><td><code>string</code></td><td>adapter 名。manifest の <code>crawl.sources[].adapter</code> と突合。</td></tr>
-          <tr><td><code>crawl(config)</code></td><td><code>(C) =&gt; Promise&lt;RawRecord[]&gt;</code></td><td>config は adapter 固有。</td></tr>
-        </tbody></table>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="Transform interface clean categorize">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">interface</span> Transform&lt;O&gt; · name; run(records: RawRecord[]): Promise&lt;O[]&gt;</span></summary>
-      <div class="body">
-        <p>②Clean/Categorize の契約。<code>RawRecord[]</code> を sink ネイティブのエンベロープへ整形する。
-        1 入力から複数 sink 向けエンベロープを出してよい。<b>実体はサービスリポ側</b>（共有 lib は契約のみ）。</p>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="Sink interface save accepts">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">interface</span> Sink&lt;P&gt; · name; accepts: SinkKind; write(payload: P): Promise&lt;void&gt;</span></summary>
-      <div class="body">
-        <p>③Save の契約。渡されたものを保存先へ verbatim 書込。<code>accepts</code> が <code>'raw'</code> の sink は
-        <code>RawRecord[]</code> を、それ以外は対応する <code>SinkBatch</code> を受ける。</p>
-        <table><thead><tr><th>メンバ</th><th>型</th><th>説明</th></tr></thead><tbody>
-          <tr><td><code>accepts</code></td><td><code>'raw'|'rdb'|'kg'|'ft'</code></td><td>受け付けるペイロード種別。runner のルーティングに使う。</td></tr>
-        </tbody></table>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="RawRecord type">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">type</span> RawRecord</span></summary>
-      <div class="body">
-        <p>①→②/①→raw の受け渡し型。source 非依存の正規化生レコード。</p>
-        <table><thead><tr><th>フィールド</th><th>型</th><th>説明</th></tr></thead><tbody>
-          <tr><td><code>source</code></td><td><code>string</code></td><td>取得元種別（例 "notion"）。</td></tr>
-          <tr><td><code>sourceId</code></td><td><code>string</code></td><td>source 内一意 ID（dedup キー）。</td></tr>
-          <tr><td><code>fetchedAt</code></td><td><code>string</code></td><td>取得時刻（ISO8601 / UTC）。</td></tr>
-          <tr><td><code>url? / title? / text?</code></td><td><code>string</code></td><td>text = 正規化本文（②の主入力）。</td></tr>
-          <tr><td><code>raw</code></td><td><code>unknown</code></td><td>source 原データ verbatim（replay / 監査）。</td></tr>
-          <tr><td><code>meta?</code></td><td><code>Record&lt;string,unknown&gt;</code></td><td>source 固有の補助情報。</td></tr>
-        </tbody></table>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="SinkBatch RdbBatch KgBatch FtBatch envelope type">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">type</span> SinkBatch = RdbBatch | KgBatch | FtBatch</span></summary>
-      <div class="body">
-        <p>②が出す sink ネイティブ「最終形」エンベロープ。<code>kind</code> で ③へ振り分ける。</p>
-        <table><thead><tr><th>種別</th><th>形</th></tr></thead><tbody>
-          <tr><td><code>RdbBatch</code></td><td><code>{ kind:'rdb'; upserts: { table; rows; conflictKey }[] }</code></td></tr>
-          <tr><td><code>KgBatch</code></td><td><code>{ kind:'kg'; nodes: GraphNode[]; edges: GraphEdge[] }</code></td></tr>
-          <tr><td><code>FtBatch</code></td><td><code>{ kind:'ft'; task; examples: FtExample[]; dataset?; model? }</code></td></tr>
-        </tbody></table>
-        <p>関連型: <code>Row</code>, <code>RdbUpsert</code>, <code>GraphNode</code>, <code>GraphEdge</code>, <code>NodeRef</code>,
-        <code>FtTask</code>, <code>FtClassificationExample</code>, <code>FtChatExample</code>, <code>FtPromptExample</code>,
-        <code>FtExample</code>, <code>SinkKind</code>。</p>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="Manifest SourceSpec SinkSpec type">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">type</span> Manifest · SourceSpec · SinkSpec</span></summary>
-      <div class="body">
-        <p>パイプライン宣言。サービスはコードでなくこの形で流れを定義する。</p>
-        <table><thead><tr><th>フィールド</th><th>型</th><th>説明</th></tr></thead><tbody>
-          <tr><td><code>pipeline</code></td><td><code>string</code></td><td>パイプライン名（ログ/レポート用）。</td></tr>
-          <tr><td><code>crawl.sources</code></td><td><code>SourceSpec[]</code></td><td><code>{ adapter; config }</code> の配列。</td></tr>
-          <tr><td><code>crawl.rawSave?</code></td><td><code>SinkSpec</code></td><td>①出力を verbatim 保存する raw sink（任意）。</td></tr>
-          <tr><td><code>transform?</code></td><td><code>string</code></td><td>②の adapter 名。省略時は raw 取得のみ。</td></tr>
-          <tr><td><code>save?</code></td><td><code>SinkSpec[]</code></td><td>③保存先（複数可）。<code>{ adapter; accepts; config? }</code>。</td></tr>
-          <tr><td><code>replayFrom?</code></td><td><code>SinkSpec</code></td><td>再処理モード。raw store から読み直す。</td></tr>
-        </tbody></table>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="loadManifest function yaml json">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">function</span> loadManifest(filePath: string): Promise&lt;Manifest&gt;</span></summary>
-      <div class="body">
-        <p>YAML（<code>.yaml</code>/<code>.yml</code>）または JSON ファイルを <code>Manifest</code> として読み込む。
-        <code>pipeline</code>（string）と <code>crawl</code>（object）の存在を検証し、無ければ throw。</p>
-      </div>
-    </details>
-  </div>
-
-  <!-- =================== RUNNER =================== -->
-  <h2 id="runner">runner — 実行 <span class="pill runner">runner</span></h2>
-  <div class="api-group">
-    <details class="api-item" data-k="runPipeline function orchestrator deps">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">function</span> runPipeline(manifest: Manifest, deps: PipelineDeps): Promise&lt;RunReport&gt;</span></summary>
-      <div class="body">
-        <p>manifest を解釈して 3 ステージを実行する。<code>crawl(①) → [rawSave] → transform(②) → save(③)</code>。
-        実体は <code>deps</code> として注入する（adapter 名 → インスタンス）。replayFrom 指定 + replayLoader があれば replay モード。</p>
-        <h3>PipelineDeps</h3>
-        <table><thead><tr><th>キー</th><th>型</th><th>説明</th></tr></thead><tbody>
-          <tr><td><code>sources</code></td><td><code>Record&lt;string, Source&gt;</code></td><td>必須。adapter 名 → Source。</td></tr>
-          <tr><td><code>transforms?</code></td><td><code>Record&lt;string, Transform&gt;</code></td><td>②の名前解決用。</td></tr>
-          <tr><td><code>sinks</code></td><td><code>Record&lt;string, Sink&gt;</code></td><td>必須。adapter 名 → Sink。</td></tr>
-          <tr><td><code>replayLoader?</code></td><td><code>(spec) =&gt; Promise&lt;RawRecord[]&gt;</code></td><td>replayFrom の起点読込。</td></tr>
-        </tbody></table>
-        <h3>RunReport（戻り値）</h3>
-        <p><code>{ pipeline; mode:'crawl'|'replay'; recordCount; rawSaved; written: {sink;kind;batches}[]; errors: StageError[] }</code>。
-        sink の <code>accepts</code> と manifest の宣言が食い違うと throw。各ステージのエラーは <code>errors</code> に集約（致命でないものは継続）。</p>
-      </div>
-    </details>
-  </div>
-
-  <!-- =================== CRAWL =================== -->
-  <h2 id="crawl">① Crawl adapter <span class="pill crawl">crawl</span></h2>
-  <div class="api-group">
-
-    <details class="api-item" data-k="NotionSource notion class crawlDatabase NotionApiClient">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> NotionSource <span style="color:var(--fg-dim)">implements Source</span> · name="notion"</span></summary>
-      <div class="body">
-        <p>Notion DB を再帰クロール（公式 REST API・token 必要）。Tirocinium <code>packages/notion</code> から移植。</p>
-        <h3>config: NotionSourceConfig</h3>
-        <table><thead><tr><th>パラメータ</th><th>型</th><th>既定 / 説明</th></tr></thead><tbody>
-          <tr><td><code>databaseId</code></td><td><code>string</code></td><td>必須。対象 Notion database id。</td></tr>
-          <tr><td><code>token?</code></td><td><code>string</code></td><td>integration token。省略時 env <code>NOTION_TOKEN</code>。</td></tr>
-          <tr><td><code>crawl?.maxDepth</code></td><td><code>number</code></td><td>既定 3。row=0 から潜る深さ。</td></tr>
-          <tr><td><code>crawl?.maxPages</code></td><td><code>number</code></td><td>既定 500。安全弁。</td></tr>
-          <tr><td><code>crawl?.includeChildDatabases</code></td><td><code>boolean</code></td><td>既定 true。child_database の row も辿る。</td></tr>
-        </tbody></table>
-        <p><b>deps</b>（コンストラクタ）: <code>{ api?: NotionApi; now?: () =&gt; string }</code>（テスト/再利用で差し替え）。</p>
-        <p><b>関連エクスポート</b>: <code>crawlDatabase(api, databaseId, opts)</code>, <code>NotionApiClient</code>,
-        <code>createNotionClient(config)</code>, <code>blocksToMarkdown</code>, <code>extractTitle</code>, <code>simplifyProperties</code>。</p>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="NotionPublicSource notion-public playwright class">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> NotionPublicSource <span style="color:var(--fg-dim)">implements Source</span> · name="notion-public"</span></summary>
-      <div class="body">
-        <p>公開 Notion ページを Playwright でレンダリング取得（API token 不要）。1 URL → 1 RawRecord。</p>
-        <h3>config: NotionPublicSourceConfig</h3>
-        <table><thead><tr><th>パラメータ</th><th>型</th><th>既定 / 説明</th></tr></thead><tbody>
-          <tr><td><code>url</code></td><td><code>string</code></td><td>必須。公開 Notion ページ URL。</td></tr>
-          <tr><td><code>options?.timeout</code></td><td><code>number</code></td><td>既定 30000 ms。</td></tr>
-          <tr><td><code>options?.scrollDelay</code></td><td><code>number</code></td><td>既定 800 ms。スクロール間待機。</td></tr>
-          <tr><td><code>options?.maxScrolls</code></td><td><code>number</code></td><td>既定 15。lazy-load 展開回数。</td></tr>
-        </tbody></table>
-        <p><b>deps</b>: <code>{ fetcher?: PageFetcher; now? }</code>。<b>関連</b>: <code>PlaywrightFetcher</code>（playwright を動的 import）。</p>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="YouTubeSource youtube class comments">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> YouTubeSource <span style="color:var(--fg-dim)">implements Source</span> · name="youtube"</span></summary>
-      <div class="body">
-        <p>YouTube Data API v3 の <code>commentThreads</code> をページネーション取得。</p>
-        <h3>config: YouTubeSourceConfig</h3>
-        <table><thead><tr><th>パラメータ</th><th>型</th><th>既定 / 説明</th></tr></thead><tbody>
-          <tr><td><code>videoId</code></td><td><code>string</code></td><td>必須。</td></tr>
-          <tr><td><code>apiKey</code></td><td><code>string</code></td><td>必須。API キー。</td></tr>
-          <tr><td><code>maxResults?</code></td><td><code>number</code></td><td>既定 100。最大取得コメント数。</td></tr>
-          <tr><td><code>textFormat?</code></td><td><code>'plainText'|'html'</code></td><td>既定 'plainText'。</td></tr>
-        </tbody></table>
-        <p><b>deps</b>: <code>{ fetch?; now? }</code>。</p>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="RedditSource reddit class posts comments">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> RedditSource <span style="color:var(--fg-dim)">implements Source</span> · name="reddit"</span></summary>
-      <div class="body">
-        <p>Reddit 公開 JSON API で投稿一覧 or 投稿コメントを取得（認証不要・User-Agent 必須）。</p>
-        <h3>config: RedditSourceConfig</h3>
-        <table><thead><tr><th>パラメータ</th><th>型</th><th>既定 / 説明</th></tr></thead><tbody>
-          <tr><td><code>mode?</code></td><td><code>'posts'|'comments'</code></td><td>既定 'posts'。</td></tr>
-          <tr><td><code>subreddit?</code></td><td><code>string</code></td><td>mode=posts で必須（r/ なし）。</td></tr>
-          <tr><td><code>postId?</code></td><td><code>string</code></td><td>mode=comments で必須。</td></tr>
-          <tr><td><code>subredditForPost?</code></td><td><code>string</code></td><td>comments 取得時の subreddit。</td></tr>
-          <tr><td><code>sort?</code></td><td><code>'hot'|'new'|'top'|'rising'</code></td><td>既定 'hot'（posts のみ）。</td></tr>
-          <tr><td><code>limit?</code></td><td><code>number</code></td><td>posts 既定 100 / comments 既定 500。</td></tr>
-        </tbody></table>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="WebsiteSource website class html parser lector">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> WebsiteSource <span style="color:var(--fg-dim)">implements Source</span> · name="website"</span></summary>
-      <div class="body">
-        <p>URL から HTML を取得。HTML→構造化テキストは <code>HtmlParser</code> を注入（Lector 等）。未注入時はタグ除去 + タイトル/同一ドメインリンク抽出のフォールバック。</p>
-        <h3>config: WebsiteSourceConfig</h3>
-        <table><thead><tr><th>パラメータ</th><th>型</th><th>既定 / 説明</th></tr></thead><tbody>
-          <tr><td><code>url</code></td><td><code>string</code></td><td>必須。</td></tr>
-          <tr><td><code>userAgent?</code></td><td><code>string</code></td><td>既定 <code>Canalis-Crawler/1.0</code>。</td></tr>
-          <tr><td><code>timeoutMs?</code></td><td><code>number</code></td><td>既定 10000。</td></tr>
-        </tbody></table>
-        <p><b>deps</b>: <code>{ fetch?; now?; htmlParser?: HtmlParser }</code>。</p>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="DiscordSource discord class channel messages">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> DiscordSource <span style="color:var(--fg-dim)">implements Source</span> · name="discord"</span></summary>
-      <div class="body">
-        <p>Discord 1 チャンネルのメッセージを取得（REST API v10・raw fetch・429 リトライ）。</p>
-        <h3>config: DiscordSourceConfig</h3>
-        <table><thead><tr><th>パラメータ</th><th>型</th><th>既定 / 説明</th></tr></thead><tbody>
-          <tr><td><code>channelId</code></td><td><code>string</code></td><td>必須。</td></tr>
-          <tr><td><code>token?</code></td><td><code>string</code></td><td>Bot token。省略時 env <code>DISCORD_BOT_TOKEN</code>。</td></tr>
-          <tr><td><code>guildId?</code></td><td><code>string</code></td><td>メッセージ URL 生成用。</td></tr>
-          <tr><td><code>options?.maxMessages</code></td><td><code>number</code></td><td>既定 100。</td></tr>
-          <tr><td><code>options?.before/after</code></td><td><code>string</code></td><td>ページネーションカーソル。</td></tr>
-          <tr><td><code>options?.oldestFirst</code></td><td><code>boolean</code></td><td>既定 false（新しい順）。</td></tr>
-        </tbody></table>
-        <p><b>関連</b>: <code>DiscordApiClient</code>, <code>createDiscordClient(token?)</code>, <code>crawlChannel</code>。</p>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="DiscordGuildSource discord-guild class forum thread">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> DiscordGuildSource <span style="color:var(--fg-dim)">implements Source</span> · name="discord-guild"</span></summary>
-      <div class="body">
-        <p>ギルド全テキスト/アナウンスチャンネル + フォーラムスレッド（アクティブ + アーカイブ）をクロール。1 チャンネル/投稿につき 1 RawRecord（会話はタイムライン化）。</p>
-        <h3>config: DiscordGuildSourceConfig</h3>
-        <table><thead><tr><th>パラメータ</th><th>型</th><th>既定 / 説明</th></tr></thead><tbody>
-          <tr><td><code>guildId</code></td><td><code>string</code></td><td>必須。</td></tr>
-          <tr><td><code>token?</code></td><td><code>string</code></td><td>省略時 env <code>DISCORD_BOT_TOKEN</code>。</td></tr>
-          <tr><td><code>channelTypes?</code></td><td><code>number[]</code></td><td>既定 <code>[0,5,15]</code>（TEXT/ANNOUNCEMENT/FORUM）。</td></tr>
-          <tr><td><code>excludeChannelIds?</code></td><td><code>string[]</code></td><td>除外チャンネル。</td></tr>
-          <tr><td><code>options?</code></td><td><code>DiscordCrawlOptions</code></td><td>各チャンネルへ適用。</td></tr>
-        </tbody></table>
-        <p><b>関連</b>: <code>crawlGuild(api, guildId, opts)</code>, <code>DEFAULT_CHANNEL_TYPES</code>。</p>
-      </div>
-    </details>
-  </div>
-
-  <!-- =================== SAVE =================== -->
-  <h2 id="save">③ Save writer <span class="pill save">save</span></h2>
-  <div class="api-group">
-
-    <details class="api-item" data-k="JsonlRawSink raw jsonl class loadRawRecords replay">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> JsonlRawSink <span style="color:var(--fg-dim)">implements Sink</span> · accepts="raw"</span></summary>
-      <div class="body">
-        <p><code>RawRecord[]</code> を 1 行 1 レコードの JSONL で verbatim 保存。node の fs のみ依存。</p>
-        <table><thead><tr><th>config</th><th>型</th><th>説明</th></tr></thead><tbody>
-          <tr><td><code>dir</code></td><td><code>string</code></td><td>必須。出力ディレクトリ。</td></tr>
-          <tr><td><code>stamp?</code></td><td><code>string</code></td><td>ファイル名のタイムスタンプ（省略時は呼出時刻）。</td></tr>
-        </tbody></table>
-        <p><b>replay 用</b>: <code>loadRawRecordsFromFile(file)</code> / <code>loadRawRecordsFromDir(dir)</code>（<code>*.jsonl</code> を時系列連結）。</p>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="PostgresSink rdb class SqlExecutor upsert">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> PostgresSink(exec: SqlExecutor, name?) <span style="color:var(--fg-dim)">implements Sink</span> · accepts="rdb"</span></summary>
-      <div class="body">
-        <p><code>RdbBatch</code> を <code>INSERT … ON CONFLICT DO UPDATE</code> に落として upsert。識別子は安全に引用。
-        DB ドライバは<b>注入</b>（共有 lib は postgres に直接依存しない）。</p>
-        <table><thead><tr><th>引数</th><th>型</th><th>説明</th></tr></thead><tbody>
-          <tr><td><code>exec</code></td><td><code>SqlExecutor = (query, params) =&gt; Promise&lt;void&gt;</code></td><td>パラメタ化クエリ実行関数。</td></tr>
-          <tr><td><code>name?</code></td><td><code>string</code></td><td>既定 "postgres"。</td></tr>
-        </tbody></table>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="KuzuSink kg class CypherExecutor merge graph">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> KuzuSink(exec: CypherExecutor, config?, name?) <span style="color:var(--fg-dim)">implements Sink</span> · accepts="kg"</span></summary>
-      <div class="body">
-        <p><code>KgBatch</code> の node/edge を Kuzu へ <code>MERGE</code>。driver は<b>注入</b>。対象スキーマは事前作成済が前提（サービスの責務）。</p>
-        <table><thead><tr><th>引数</th><th>型</th><th>説明</th></tr></thead><tbody>
-          <tr><td><code>exec</code></td><td><code>CypherExecutor = (query, params) =&gt; Promise&lt;void&gt;</code></td><td>Cypher 実行関数。</td></tr>
-          <tr><td><code>config?.keyProp</code></td><td><code>string</code></td><td>既定 "key"。MERGE キーのプロパティ名。</td></tr>
-          <tr><td><code>name?</code></td><td><code>string</code></td><td>既定 "kuzu"。</td></tr>
-        </tbody></table>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="FtSink ft class FtRunner commandRunner FtJob fine-tune">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> FtSink(config: FtSinkConfig, name?) <span style="color:var(--fg-dim)">implements Sink</span> · accepts="ft"</span></summary>
-      <div class="body">
-        <p><code>FtBatch</code> を <code>&lt;dir&gt;/&lt;dataset&gt;/&lt;stamp&gt;/</code> に <code>data.jsonl</code> + <code>job.json</code> として materialize し、
-        任意で外部 <code>FtRunner</code> を起動。<b>core は学習を持たない</b>（LLM/ML 依存ゼロ）。</p>
-        <table><thead><tr><th>config</th><th>型</th><th>説明</th></tr></thead><tbody>
-          <tr><td><code>dir</code></td><td><code>string</code></td><td>必須。出力ルート。</td></tr>
-          <tr><td><code>runner?</code></td><td><code>FtRunner = (job: FtJob) =&gt; Promise&lt;void&gt;</code></td><td>未指定なら materialize のみ。</td></tr>
-          <tr><td><code>now?</code></td><td><code>() =&gt; string</code></td><td>stamp の時刻源。</td></tr>
-        </tbody></table>
-        <p><b>commandRunner(command, args?, {cwd}?)</b> — 外部コマンドを <code>&lt;command&gt; [...args] --job &lt;job.json&gt;</code> で spawn する FtRunner ファクトリ（shell 非経由・exit 購読）。
-        <b>FtJob</b>: <code>{ task; dataset; count; dataPath; jobPath; model; createdAt }</code>。</p>
-      </div>
-    </details>
-  </div>
-
-  <!-- =================== LLM =================== -->
-  <h2 id="llm">LLM（opt-in） <span class="pill llm">llm</span> <span class="subpath">@ludiars/canalis/llm</span></h2>
-  <div class="api-group">
-    <div class="note rule" style="margin-top:0">
-      <b>root には含まれない。</b> LLM を使うサービス② が明示的にこのサブパスから import して DI する。
-      失敗（未起動/HTTPエラー/空応答）は throw → ②側で握って決定論フォールバックに倒す（LLM は従、heuristic が主）。
-    </div>
-
-    <details class="api-item" data-k="localOpenAiExecutor llm executor ollama vllm function">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">function</span> localOpenAiExecutor(opts): LlmExecutor</span></summary>
-      <div class="body">
-        <p>OpenAI 互換 <code>/v1/chat/completions</code> を叩く注入ヘルパ（Ollama / vLLM / LM Studio / llama.cpp）。SDK 依存も API キー要求も無い（raw fetch + baseUrl のみ）。</p>
-        <table><thead><tr><th>opts</th><th>型</th><th>既定 / 説明</th></tr></thead><tbody>
-          <tr><td><code>baseUrl</code></td><td><code>string</code></td><td>必須。末尾 <code>/v1</code>（例 <code>http://localhost:11434/v1</code>）。</td></tr>
-          <tr><td><code>model</code></td><td><code>string</code></td><td>必須。既定モデル（req.model が優先）。</td></tr>
-          <tr><td><code>apiKey?</code></td><td><code>string</code></td><td>設定時のみ <code>Authorization: Bearer</code>。</td></tr>
-          <tr><td><code>timeoutMs?</code></td><td><code>number</code></td><td>既定 120000。</td></tr>
-          <tr><td><code>fetchImpl?</code></td><td><code>typeof fetch</code></td><td>テスト差し替え。</td></tr>
-        </tbody></table>
-        <p><b>LlmExecutor</b> = <code>(req: LlmRequest) =&gt; Promise&lt;LlmResponse&gt;</code>。
-        <code>LlmRequest = { prompt; system?; model?; maxTokens?(既定4096); timeoutMs? }</code> /
-        <code>LlmResponse = { text; usage? }</code>。</p>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="Cascade class score tier">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> Cascade(tiers: TierScorer[], options?) · score / scoreBatch</span></summary>
-      <div class="body">
-        <p>段を束ね、安い順に評価し確信が出た段で打ち切る分類カスケード。<code>tiers = [Tier0 決定論, Tier1 ローカルモデル, Tier2 LLM]</code>。各段が <code>null</code>（abstain）なら次段へ。</p>
-        <table><thead><tr><th>メンバ</th><th>型</th><th>説明</th></tr></thead><tbody>
-          <tr><td><code>options.minConfidence?</code></td><td><code>number</code></td><td>既定 0。採用に必要な最小 confidence。</td></tr>
-          <tr><td><code>score(input)</code></td><td><code>Promise&lt;ScoreResult|null&gt;</code></td><td>1 件評価。解決段の index を <code>tier</code> に格納。</td></tr>
-          <tr><td><code>scoreBatch(inputs)</code></td><td><code>Promise&lt;(ScoreResult|null)[]&gt;</code></td><td>並行評価。</td></tr>
-        </tbody></table>
-        <p><b>toClassificationExample(text, result)</b> — カスケード結果を FT(分類) の <code>{ input, label }</code> 学習例に変換（自己改善ループ）。</p>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="lexiconScorer tier0 deterministic function dictionary">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">function</span> lexiconScorer(config: LexiconConfig): TierScorer</span></summary>
-      <div class="body">
-        <p>Tier0: 辞書 + 信号の決定論スコアラ（LLM/外部依存なし・純関数）。用語/emoji のラベル別重みを合算し最大ラベルを返す。閾値未満は abstain。</p>
-        <table><thead><tr><th>config</th><th>型</th><th>既定 / 説明</th></tr></thead><tbody>
-          <tr><td><code>terms</code></td><td><code>Record&lt;string, WeightMap&gt;</code></td><td>必須。用語 → ラベル別重み。</td></tr>
-          <tr><td><code>emoji?</code></td><td><code>Record&lt;string, WeightMap&gt;</code></td><td>emoji → ラベル別重み。</td></tr>
-          <tr><td><code>minWeight?</code></td><td><code>number</code></td><td>既定 1。採用最小合計重み。</td></tr>
-          <tr><td><code>caseInsensitive?</code></td><td><code>boolean</code></td><td>既定 true。</td></tr>
-        </tbody></table>
-      </div>
-    </details>
-
-    <details class="api-item" data-k="executorScorer tier function classifier labels">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">function</span> executorScorer(opts): TierScorer</span></summary>
-      <div class="body">
-        <p>Tier1/2: 注入 <code>LlmExecutor</code> を分類用 TierScorer に橋渡し。候補外応答は abstain（null）→ 次段。</p>
-        <table><thead><tr><th>opts</th><th>型</th><th>既定 / 説明</th></tr></thead><tbody>
-          <tr><td><code>executor</code></td><td><code>LlmExecutor</code></td><td>必須。例 <code>localOpenAiExecutor(...)</code>。</td></tr>
-          <tr><td><code>labels?</code></td><td><code>string[]</code></td><td>候補ラベル既定（input.labels が優先）。</td></tr>
-          <tr><td><code>system? / model?</code></td><td><code>string</code></td><td>system 指示 / モデル上書き。</td></tr>
-          <tr><td><code>confidence?</code></td><td><code>number</code></td><td>既定 0.85（LLM は確率を返さないため固定）。</td></tr>
-        </tbody></table>
-        <p><b>関連型</b>: <code>TierScorer</code>, <code>ScoreInput {text; signals?; labels?}</code>,
-        <code>ScoreResult {label; confidence; tier; scores?}</code>, <code>Signals</code>。</p>
-      </div>
-    </details>
-  </div>
-
-  <!-- =================== CONFIG =================== -->
-  <h2 id="config">config <span class="pill config">config</span></h2>
-  <div class="api-group">
-    <details class="api-item" data-k="config resolveNotionToken getConfigStatus applyNotionConfigToEnv function">
-      <summary><span class="chev">▶</span><span class="sig"><span class="kw">function</span> resolveNotionToken / applyNotionConfigToEnv / getConfigStatus / configPath</span></summary>
-      <div class="body">
-        <p>リポ内 <code>config.json</code> による設定。<code>notion.token</code> は salt 付き AES-256-GCM 暗号化、非シークレット（version / minIntervalMs）は平文。master 鍵は env <code>CANALIS_MASTER_KEY</code> → 無ければマシン束縛値。</p>
-        <table><thead><tr><th>関数</th><th>戻り値</th><th>説明</th></tr></thead><tbody>
-          <tr><td><code>resolveNotionToken()</code></td><td><code>string | null</code></td><td>env <code>NOTION_TOKEN</code> 優先 → 無ければ config の復号トークン。</td></tr>
-          <tr><td><code>applyNotionConfigToEnv()</code></td><td><code>void</code></td><td>非シークレット設定を env へ注入（既存は上書きしない）。</td></tr>
-          <tr><td><code>getConfigStatus()</code></td><td><code>ConfigStatus</code></td><td>path / tokenSource / マスク表示 hint / version / minIntervalMs。</td></tr>
-          <tr><td><code>configPath()</code></td><td><code>string</code></td><td>env <code>CANALIS_CONFIG_PATH</code> → リポ直下 config.json。</td></tr>
-        </tbody></table>
-      </div>
-    </details>
-  </div>
-
   <!-- =================== CLI =================== -->
-  <h2 id="cli">CLI <span class="pill ext">bin: canalis</span></h2>
+  <h2 id="cli">CLI <span class="pill ext">canalis</span></h2>
   <div class="api-group">
     <details class="api-item" data-k="cli notion-crawl command standalone">
       <summary><span class="chev">▶</span><span class="sig">$ canalis notion-crawl &lt;databaseId&gt; [--out &lt;dir&gt;] [--max-depth N] [--max-pages N]</span></summary>
       <div class="body">
         <p>②/③ のサービス固有コード無しで動く範囲 = ①Crawl + raw 保存 の standalone（Tirocinium <code>scripts/notion-crawl</code> 置換）。
-        token は env <code>NOTION_TOKEN</code> 優先 → 無ければ config の暗号化トークン。結果は <code>&lt;out&gt;/notion/&lt;databaseId&gt;/&lt;timestamp&gt;.jsonl</code>。</p>
+        token は env <code>NOTION_TOKEN</code> 優先 → 無ければ config の暗号化トークン。結果は <code>&lt;out&gt;/notion/&lt;databaseId&gt;/&lt;timestamp&gt;.jsonl</code>（<code>--out</code> の既定は <code>data/raw</code>）。</p>
+        <p>exit: 0 成功 / 2 databaseId 欠落・token 未設定・数値の誤り / 1 取得の失敗（<code>canalis: &lt;message&gt;</code>）。</p>
       </div>
     </details>
     <details class="api-item" data-k="cli config set unset show path command">
@@ -429,6 +69,237 @@
           <tr><td><code>config unset notion.token</code></td><td>token 削除。</td></tr>
           <tr><td><code>config show</code></td><td>設定一覧（token マスク）。</td></tr>
           <tr><td><code>config path</code></td><td>config.json のパス。</td></tr>
+        </tbody></table>
+      </div>
+    </details>
+    <details class="api-item" data-k="cli crawl adapter config json stdout rawrecord">
+      <summary><span class="chev">▶</span><span class="sig">$ canalis crawl &lt;adapter&gt; --config &lt;JSON | @file&gt;</span></summary>
+      <div class="body">
+        <p>adapter で取得し、<code>RawRecord</code> を 1 行 1 件の JSON（UTF-8）で標準出力へ出す。config は adapter ごとのキー（camelCase）。</p>
+        <table><thead><tr><th>adapter</th><th>config のキー</th></tr></thead><tbody>
+          <tr><td><code>website</code></td><td><code>url</code> / <code>userAgent</code>（既定 Canalis-Crawler/1.0）/ <code>timeoutMs</code>（既定 10000）</td></tr>
+          <tr><td><code>notion-public</code></td><td><code>url</code> / <code>options{timeout(30000), scrollDelay(800), maxScrolls(15), strictScroll(false)}</code></td></tr>
+          <tr><td><code>notion</code></td><td><code>databaseId</code> / <code>token</code> / <code>crawl{maxDepth, maxPages, includeChildDatabases}</code></td></tr>
+          <tr><td><code>youtube</code></td><td><code>videoId</code> / <code>apiKey</code> / <code>maxResults</code>（既定 100）/ <code>textFormat</code></td></tr>
+          <tr><td><code>reddit</code></td><td><code>subreddit</code> / <code>postId</code> / <code>subredditForPost</code> / <code>limit</code> / <code>sort</code> / <code>mode</code></td></tr>
+          <tr><td><code>discord</code></td><td><code>channelId</code> / <code>token</code>（省略時 env <code>DISCORD_BOT_TOKEN</code>）/ <code>guildId</code> / <code>options</code></td></tr>
+          <tr><td><code>discord-guild</code></td><td><code>guildId</code> / <code>token</code> / <code>channelTypes</code> / <code>excludeChannelIds</code> / <code>options</code></td></tr>
+          <tr><td><code>steam-new-releases</code></td><td><code>maxApps</code> / <code>countryCode</code> / <code>language</code></td></tr>
+          <tr><td><code>steam-app-reviews</code></td><td><code>appId</code> / <code>languages</code> / <code>filter</code> / <code>maxReviews</code> / <code>stopAtRecommendationId</code></td></tr>
+          <tr><td><code>steam-user-reviews</code></td><td><code>steamId</code> / <code>maxPages</code> / <code>language</code>（Steam は共通で <code>politeDelayMs</code>）</td></tr>
+        </tbody></table>
+        <p>exit: 0 成功 / 2 引数の誤り・未知の adapter / 1 取得の失敗。</p>
+      </div>
+    </details>
+    <details class="api-item" data-k="cli notion-public-crawl notion public browser cdp">
+      <summary><span class="chev">▶</span><span class="sig">$ canalis notion-public-crawl &lt;url&gt; [--max-depth N] [--max-pages N] [--timeout ms] [--scroll-delay ms] [--max-scrolls N] [--strict-scroll]</span></summary>
+      <div class="body">
+        <p>公開 Notion ページを子ページまで辿って取得し、<code>{rootUrl, pages, errors, truncated}</code> を 1 行の JSON で出す。
+        ブラウザは導入済みの Edge / Chrome を CDP pipe で使う（env <code>CANALIS_BROWSER</code> で実行ファイルを指定可。ダウンロードはしない）。</p>
+      </div>
+    </details>
+    <details class="api-item" data-k="cli website-parse html stdin parser">
+      <summary><span class="chev">▶</span><span class="sig">$ canalis website-parse --url &lt;url&gt;  （HTML は標準入力）</span></summary>
+      <div class="body">
+        <p>標準入力の HTML を fallback パーサで解析し、<code>{title?, text, links}</code> を 1 行の JSON で出す。取得はしない。</p>
+      </div>
+    </details>
+    <details class="api-item" data-k="cli steam-review-summary steam reviews">
+      <summary><span class="chev">▶</span><span class="sig">$ canalis steam-review-summary --app-id &lt;N&gt; [--polite-delay ms]</span></summary>
+      <div class="body">
+        <p>Steam のレビュー集計（<code>query_summary</code>。無ければ <code>{}</code>）を 1 行の JSON で出す。</p>
+      </div>
+    </details>
+  </div>
+
+  <!-- =================== CORE =================== -->
+  <h2 id="core">core — 契約 <span class="pill core">canalis::core</span></h2>
+  <div class="api-group">
+    <details class="api-item" data-k="Source Transform Sink JsonSource pipeline class">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> Source&lt;Config&gt; · Transform · Sink <span style="color:var(--fg-dim)">canalis/core/pipeline.hpp</span></span></summary>
+      <div class="body">
+        <table><thead><tr><th>抽象クラス</th><th>メンバ</th><th>説明</th></tr></thead><tbody>
+          <tr><td><code>Source&lt;Config&gt;</code></td><td><code>name()</code> / <code>crawl(const Config&amp;) → std::vector&lt;RawRecord&gt;</code></td><td>①Crawl。<code>JsonSource = Source&lt;Json&gt;</code> は manifest から使う形（runner は adapter 名で引く）。</td></tr>
+          <tr><td><code>Transform</code></td><td><code>name()</code> / <code>run(records) → std::vector&lt;SinkBatch&gt;</code></td><td>②Clean/Categorize。<b>実体はサービスリポ側</b>（共有 lib は契約のみ）。</td></tr>
+          <tr><td><code>Sink</code></td><td><code>name()</code> / <code>accepts()</code> / <code>write_raw(records)</code> / <code>write_batch(batch)</code></td><td>③Save。<code>accepts()</code> が <code>"raw"</code> なら <code>write_raw</code>、<code>"rdb" | "kg" | "ft"</code> なら <code>write_batch</code> を受ける。</td></tr>
+        </tbody></table>
+      </div>
+    </details>
+    <details class="api-item" data-k="RawRecord struct to_json raw_record_from_json">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">struct</span> RawRecord <span style="color:var(--fg-dim)">canalis/core/raw_record.hpp</span></span></summary>
+      <div class="body">
+        <p>①→②/①→raw の受け渡し型。JSON（JSONL・標準出力）ではキーを camelCase にする（<code>to_json</code> / <code>raw_record_from_json</code>）。</p>
+        <table><thead><tr><th>メンバ（JSON のキー）</th><th>型</th><th>説明</th></tr></thead><tbody>
+          <tr><td><code>source</code></td><td><code>std::string</code></td><td>取得元種別（例 "notion"）。</td></tr>
+          <tr><td><code>source_id</code>（sourceId）</td><td><code>std::string</code></td><td>source 内一意 ID（dedup キー）。</td></tr>
+          <tr><td><code>fetched_at</code>（fetchedAt）</td><td><code>std::string</code></td><td>取得時刻（ISO8601 / UTC）。</td></tr>
+          <tr><td><code>url / title / text</code></td><td><code>std::optional&lt;std::string&gt;</code></td><td>text = 正規化本文（②の主入力）。</td></tr>
+          <tr><td><code>raw</code></td><td><code>Json</code></td><td>source 原データ verbatim（replay / 監査）。</td></tr>
+          <tr><td><code>meta</code></td><td><code>std::optional&lt;Json&gt;</code></td><td>source 固有の補助情報。</td></tr>
+        </tbody></table>
+      </div>
+    </details>
+    <details class="api-item" data-k="SinkBatch RdbBatch KgBatch FtBatch envelope">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">using</span> SinkBatch = Json <span style="color:var(--fg-dim)">canalis/core/envelope.hpp</span></span></summary>
+      <div class="body">
+        <p>②が出す sink ネイティブ「最終形」。<code>kind</code> で ③へ振り分ける（<code>batch_kind(batch)</code>）。</p>
+        <table><thead><tr><th>kind</th><th>JSON の形</th></tr></thead><tbody>
+          <tr><td><code>rdb</code></td><td><code>{ kind:"rdb", upserts:[{ table, rows, conflictKey }] }</code></td></tr>
+          <tr><td><code>kg</code></td><td><code>{ kind:"kg", nodes:[…], edges:[…] }</code></td></tr>
+          <tr><td><code>ft</code></td><td><code>{ kind:"ft", task, examples:[…], dataset?, model? }</code></td></tr>
+        </tbody></table>
+      </div>
+    </details>
+    <details class="api-item" data-k="Manifest SourceSpec SinkSpec load_manifest manifest_from_json json">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">struct</span> Manifest · <span class="kw">function</span> load_manifest(path) <span style="color:var(--fg-dim)">canalis/core/manifest.hpp</span></span></summary>
+      <div class="body">
+        <p>パイプライン宣言。manifest は <b>JSON だけ</b>を読む。<code>.yaml</code> / <code>.yml</code> は JSON への変換を案内して失敗にする。
+        <code>pipeline</code>（文字列）と <code>crawl</code>（object）が無ければ <code>std::runtime_error</code>。</p>
+        <table><thead><tr><th>JSON のキー</th><th>説明</th></tr></thead><tbody>
+          <tr><td><code>pipeline</code></td><td>パイプライン名（ログ / レポート用）。</td></tr>
+          <tr><td><code>crawl.sources</code></td><td><code>{ adapter, config }</code> の配列。</td></tr>
+          <tr><td><code>crawl.rawSave</code></td><td>①出力を verbatim 保存する raw sink（任意）。</td></tr>
+          <tr><td><code>transform</code></td><td>②の adapter 名。省略時は取得（+ raw 保存）のみ。</td></tr>
+          <tr><td><code>save</code></td><td>③保存先 <code>{ adapter, accepts, config? }</code> の配列。</td></tr>
+          <tr><td><code>replayFrom</code></td><td>再処理。raw store から読み直す。</td></tr>
+        </tbody></table>
+      </div>
+    </details>
+  </div>
+
+  <!-- =================== RUNNER =================== -->
+  <h2 id="runner">runner — 実行 <span class="pill runner">canalis::runner</span></h2>
+  <div class="api-group">
+    <details class="api-item" data-k="run_pipeline PipelineDeps RunReport orchestrator">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">function</span> run_pipeline(const Manifest&amp;, const PipelineDeps&amp;) → RunReport <span style="color:var(--fg-dim)">canalis/runner/runner.hpp</span></span></summary>
+      <div class="body">
+        <p><code>crawl(①) → [rawSave] → transform(②) → save(③)</code> を実行する。実体は <code>deps</code> に adapter 名 → ポインタで注入する（所有は呼び出し側）。</p>
+        <table><thead><tr><th>PipelineDeps</th><th>型</th><th>説明</th></tr></thead><tbody>
+          <tr><td><code>sources</code></td><td><code>std::map&lt;std::string, core::JsonSource*&gt;</code></td><td>adapter 名 → Source。</td></tr>
+          <tr><td><code>transforms</code></td><td><code>std::map&lt;std::string, core::Transform*&gt;</code></td><td>②の名前解決用。</td></tr>
+          <tr><td><code>sinks</code></td><td><code>std::map&lt;std::string, core::Sink*&gt;</code></td><td>adapter 名 → Sink。</td></tr>
+          <tr><td><code>replay_loader</code></td><td><code>std::function&lt;std::vector&lt;RawRecord&gt;(const SinkSpec&amp;)&gt;</code></td><td>replayFrom の起点読込（任意）。</td></tr>
+        </tbody></table>
+        <p><b>RunReport</b>: <code>pipeline</code> / <code>mode</code>（"crawl" | "replay"）/ <code>record_count</code> / <code>raw_saved</code> / <code>written</code> / <code>errors</code>。
+        各段の失敗は <code>errors</code> に積んで続ける。manifest の誤り（未知の adapter・accepts の食い違い）は <code>std::runtime_error</code>。</p>
+      </div>
+    </details>
+  </div>
+
+  <!-- =================== CRAWL =================== -->
+  <h2 id="crawl">① Crawl adapter <span class="pill crawl">canalis::crawl</span></h2>
+  <div class="api-group">
+    <details class="api-item" data-k="NotionSource notion crawl_database crawl_page NotionApiClient">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> notion::NotionSource · name="notion" <span style="color:var(--fg-dim)">canalis/crawl/notion/crawl.hpp</span></span></summary>
+      <div class="body">
+        <p>Notion DB を再帰クロール（公式 REST API・token 必要）。Tirocinium <code>packages/notion</code> から移植。
+        config: <code>database_id</code> / <code>token</code>（省略時 env <code>NOTION_TOKEN</code> → config の暗号化 token）/ <code>crawl{max_depth(3), max_pages(500), include_child_databases(true)}</code>。
+        関連: <code>crawl_database</code>・<code>crawl_page</code>・URL の変換（<code>notion/url.hpp</code>）。</p>
+      </div>
+    </details>
+    <details class="api-item" data-k="NotionPublicSource notion-public browser cdp crawl_public_pages">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> notion_public::NotionPublicSource · name="notion-public" <span style="color:var(--fg-dim)">canalis/crawl/notion_public/source.hpp</span></span></summary>
+      <div class="body">
+        <p>公開 Notion ページを導入済みの Edge / Chrome で描画して取得（API token 不要）。1 URL → 1 RawRecord。子ページまで辿るときは <code>crawl_public_pages</code>。
+        options: <code>timeout</code>（30000 ms）/ <code>scroll_delay</code>（800 ms）/ <code>max_scrolls</code>（15）/ <code>strict_scroll</code>（false）。
+        ブラウザは env <code>CANALIS_BROWSER</code> → Edge → Chrome の順に探す。</p>
+      </div>
+    </details>
+    <details class="api-item" data-k="WebsiteSource website html parser lector fallback_parse">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> website::WebsiteSource · name="website" <span style="color:var(--fg-dim)">canalis/crawl/website/source.hpp</span></span></summary>
+      <div class="body">
+        <p>URL から HTML を取得。HTML→構造化テキストは <code>HtmlParser</code> を注入（Lector 等）。未注入時は <code>fallback_parse</code>（タグ除去 + タイトル / リンク抽出）。
+        private network（loopback・社内アドレス等）は既定で取得しない。</p>
+      </div>
+    </details>
+    <details class="api-item" data-k="YouTubeSource RedditSource youtube reddit comments posts">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> youtube::YouTubeSource · reddit::RedditSource</span></summary>
+      <div class="body">
+        <p>YouTube Data API v3 の <code>commentThreads</code>（<code>video_id</code> / <code>api_key</code> 必須）と、Reddit 公開 JSON API の投稿一覧 / 投稿コメント（認証不要）。</p>
+      </div>
+    </details>
+    <details class="api-item" data-k="DiscordSource DiscordGuildSource discord guild forum">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> discord::DiscordSource · discord::DiscordGuildSource <span style="color:var(--fg-dim)">canalis/crawl/discord/source.hpp</span></span></summary>
+      <div class="body">
+        <p>Discord 1 チャンネルのメッセージ（1 件 1 RawRecord）と、ギルド全体のチャンネル / フォーラム投稿（1 チャンネル / 投稿 1 RawRecord、会話はタイムライン化）。token は config → env <code>DISCORD_BOT_TOKEN</code>。</p>
+      </div>
+    </details>
+    <details class="api-item" data-k="Steam steam new releases app reviews user reviews">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> steam::SteamNewReleasesSource · SteamAppReviewsSource · SteamUserReviewsSource <span style="color:var(--fg-dim)">canalis/crawl/steam/source.hpp</span></span></summary>
+      <div class="body">
+        <p>Steam の新作一覧 / アプリ別レビュー / ユーザ別レビュー。API キー不要・決定論パース。転送は同じホストに限る。</p>
+      </div>
+    </details>
+  </div>
+
+  <!-- =================== SAVE =================== -->
+  <h2 id="save">③ Save writer <span class="pill save">canalis::save</span></h2>
+  <div class="api-group">
+    <details class="api-item" data-k="JsonlRawSink raw jsonl load_raw_records replay">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> JsonlRawSink({dir, stamp}) · accepts="raw" <span style="color:var(--fg-dim)">canalis/save/raw_writer.hpp</span></span></summary>
+      <div class="body">
+        <p>RawRecord を 1 行 1 件の JSONL で <code>&lt;dir&gt;/&lt;stamp&gt;.jsonl</code> に verbatim 保存。replay 用に <code>load_raw_records_from_file</code> / <code>load_raw_records_from_dir</code>（<code>*.jsonl</code> を名前順に連結）。</p>
+      </div>
+    </details>
+    <details class="api-item" data-k="PostgresSink rdb SqlExecutor upsert">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> PostgresSink(SqlExecutor exec, name = "postgres") · accepts="rdb" <span style="color:var(--fg-dim)">canalis/save/postgres_writer.hpp</span></span></summary>
+      <div class="body">
+        <p><code>RdbBatch</code> を <code>INSERT … ON CONFLICT DO UPDATE</code> に落として upsert。識別子は安全に引用。
+        <code>SqlExecutor = std::function&lt;void(const std::string&amp; query, const std::vector&lt;Json&gt;&amp; params)&gt;</code>（<code>$1</code>, <code>$2</code> …）を<b>注入</b>する。</p>
+      </div>
+    </details>
+    <details class="api-item" data-k="KuzuSink kg CypherExecutor merge graph">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> KuzuSink(CypherExecutor exec, config, name = "kuzu") · accepts="kg" <span style="color:var(--fg-dim)">canalis/save/kuzu_writer.hpp</span></span></summary>
+      <div class="body">
+        <p><code>KgBatch</code> の node / edge を Kuzu へ <code>MERGE</code>。<code>CypherExecutor = std::function&lt;void(const std::string&amp; query, const Json&amp; params)&gt;</code> を<b>注入</b>。
+        <code>key_prop</code> の既定は "key"。対象スキーマは事前作成済が前提（サービスの責務）。</p>
+      </div>
+    </details>
+    <details class="api-item" data-k="FtSink ft FtRunner command_runner FtJob fine-tune">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> FtSink({dir, runner, now}, name = "ft") · accepts="ft" <span style="color:var(--fg-dim)">canalis/save/ft_writer.hpp</span></span></summary>
+      <div class="body">
+        <p><code>FtBatch</code> を <code>&lt;dir&gt;/&lt;dataset&gt;/&lt;stamp&gt;/</code> に <code>data.jsonl</code> + <code>job.json</code> として materialize し、任意で <code>FtRunner</code> を起動。<b>core は学習を持たない</b>。
+        <code>command_runner(command, args, cwd, timeout)</code> は <code>&lt;command&gt; [...args] --job &lt;job.json&gt;</code> をシェルを通さず起動する FtRunner。</p>
+      </div>
+    </details>
+  </div>
+
+  <!-- =================== LLM =================== -->
+  <h2 id="llm">LLM（opt-in） <span class="pill llm">canalis::llm</span></h2>
+  <div class="api-group">
+    <div class="note rule" style="margin-top:0">
+      <b>core / crawl / save には含まれない。</b> LLM を使うサービス② が明示的にリンクして DI する。
+      失敗（未起動 / HTTP エラー / 空応答）は例外 → ②側で握って決定論フォールバックに倒す（LLM は従、heuristic が主）。
+    </div>
+    <details class="api-item" data-k="local_openai_executor LlmExecutor ollama vllm">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">function</span> local_openai_executor(LocalOpenAiOptions) → LlmExecutor <span style="color:var(--fg-dim)">canalis/llm/local_openai.hpp</span></span></summary>
+      <div class="body">
+        <p>OpenAI 互換 <code>/v1/chat/completions</code> を叩く注入ヘルパ（Ollama / vLLM / LM Studio / llama.cpp）。SDK 依存も API キー要求も無い。
+        options: <code>base_url</code>（末尾 <code>/v1</code>）/ <code>model</code> / <code>api_key</code>（任意）/ <code>timeout_ms</code>（既定 120000）。</p>
+      </div>
+    </details>
+    <details class="api-item" data-k="Cascade lexicon_scorer executor_scorer TierScorer tier">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">class</span> Cascade · lexicon_scorer · executor_scorer <span style="color:var(--fg-dim)">canalis/llm/{cascade,lexicon,scorer}.hpp</span></span></summary>
+      <div class="body">
+        <p>段（<code>TierScorer</code>）を安い順に評価し、確信が出た段で打ち切る分類カスケード（Tier0 決定論 → Tier1/2 注入モデル）。
+        <code>lexicon_scorer</code> は辞書 + 信号の決定論スコアラ、<code>executor_scorer</code> は <code>LlmExecutor</code> を分類用の段に橋渡しする。
+        <code>to_classification_example</code> で結果を FT（分類）の学習例 <code>{input, label}</code> にする。</p>
+      </div>
+    </details>
+  </div>
+
+  <!-- =================== CONFIG =================== -->
+  <h2 id="config">config <span class="pill config">canalis::config</span></h2>
+  <div class="api-group">
+    <details class="api-item" data-k="config resolve_notion_token notion_settings get_config_status config_path">
+      <summary><span class="chev">▶</span><span class="sig"><span class="kw">function</span> resolve_notion_token / notion_settings / get_config_status / config_path <span style="color:var(--fg-dim)">canalis/config/store.hpp</span></span></summary>
+      <div class="body">
+        <p><code>config.json</code> による設定。<code>notion.token</code> は salt 付き AES-256-GCM 暗号化、非シークレット（version / minIntervalMs）は平文。master 鍵は env <code>CANALIS_MASTER_KEY</code> → 無ければマシン束縛値。</p>
+        <table><thead><tr><th>関数</th><th>戻り値</th><th>説明</th></tr></thead><tbody>
+          <tr><td><code>resolve_notion_token()</code></td><td><code>std::optional&lt;std::string&gt;</code></td><td>env <code>NOTION_TOKEN</code> 優先 → 無ければ config の復号トークン。</td></tr>
+          <tr><td><code>notion_settings()</code></td><td><code>NotionSettings</code></td><td>Notion-Version と最小間隔。env（<code>NOTION_VERSION</code> / <code>NOTION_MIN_INTERVAL_MS</code>）優先 → config。</td></tr>
+          <tr><td><code>get_config_status()</code></td><td><code>ConfigStatus</code></td><td>path / token の出所 / マスク表示 hint / version / minIntervalMs。</td></tr>
+          <tr><td><code>config_path()</code></td><td><code>std::string</code></td><td>env <code>CANALIS_CONFIG_PATH</code> → 作業ディレクトリ直下 config.json。</td></tr>
         </tbody></table>
       </div>
     </details>

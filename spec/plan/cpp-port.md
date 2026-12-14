@@ -3,7 +3,9 @@
 依頼: neco 2026-11-11「Consult の Canalis を C++ 化する」→ 範囲は「Canalis 本体を C++ 化」(Consult セッション lictor-5842be82 で確認)。
 基点: Canalis main `eeb033a`。前例: Discutere native (job `cpp-node-20261030`、`Discutere/native/docs/PORTING.md`・`INVENTORY.md`)。
 
-この文書は設計の正本。§8 の判断は決まった。実装は §9 の段階ごとに PR を出す。
+状態: **完了** (2026-12、段階 1〜7。Tirocinium の切り替えだけ未着手、§9)。
+この文書は移植の設計と判断の記録。§8 の判断に沿って §9 の段階ごとに PR を出した。
+TS 版は v0.9.0 タグが最後で、`src/` などは段階 7 で消した。以下の §1〜§8 は移植当時の記述をそのまま残す。
 
 ## 1. 目的
 
@@ -35,7 +37,7 @@
 C++20 の静的ライブラリと実行ファイルにする。名前空間は `canalis::<ディレクトリ>`。
 
 ```
-native/                      (移行中は TS の src/ と並べる。TS を退役したら直下へ)
+native/                      (TS 退役後も native/ のまま。直下へは移さない、§9 段階 7)
   CMakeLists.txt
   src/canalis/{core,config,crawl/<adapter>,llm,save,runner}/   ← src/ を写す
   src/canalis/base/          http クライアント・JSON 上限・時刻・ログ・子プロセス・CDP
@@ -103,13 +105,21 @@ Playwright・js-yaml (D3 で JSON にする)・kuzu (devDep)・tsx・vitest・ty
 
 ## 9. 段階 (1 段階 = 1 PR)
 
-1. 土台: CMake・依存の固定と検査記録・base (http・JSON の上限・時刻・ログ・子プロセス)・config (暗号化 config の互換)。
-2. notion-public (CDP クライアント) と website。Consult の fetch-link が使う部分なので先に移す。
-3. notion (公式 API) と CLI の `notion-crawl`・`config`・`crawl`。
-4. steam・discord・reddit・youtube。
-5. core の runner・manifest、save、llm。
+1. 土台: CMake・依存の固定と検査記録・base (http・JSON の上限・時刻・ログ・子プロセス)・config (暗号化 config の互換)。済み。
+2. notion-public (CDP クライアント) と website。Consult の fetch-link が使う部分なので先に移す。済み。
+3. notion (公式 API) と CLI の `notion-crawl`・`config`・`crawl`。済み。
+4. steam・discord・reddit・youtube。済み。
+5. core の runner・manifest、save、llm。済み。
 6. 利用者の切り替え: Consult fetch-link (Node の `import` を実行ファイル呼び出しへ)・Tirocinium・Discutere。それぞれの利用者のリポで PR を出す。
-7. TS の退役 (D1)、配布 (D4)、README / spec の更新。
+   - Discutere: #266 で C++ ライブラリ / 実行ファイルへ切り替え済み。
+   - Concordia (旧 Consult の fetch-link): #263・#276 で実行ファイル呼び出しへ切り替え済み。
+   - Tirocinium: 未着手。npm の `@ludiars/canalis` 0.1.0 を使ったまま (GitHub Packages の既存の版は消さないので、そのまま動く)。切り替えるときは実行ファイル `canalis` を使う。
+7. TS の退役 (D1)、配布 (D4)、README / spec の更新。済み。
+   - `src/`・`test/`・`package.json`・`package-lock.json`・`tsconfig.json` と npm publish の workflow を消した。TS 版の最後は v0.9.0 タグ。
+   - GitHub Packages の既存の `@ludiars/canalis` は消さないが、今後は publish しない。
+   - CI と Release の bundle は C++ 版だけを扱う。配布は Release の `canalis-windows-x64.zip` / `canalis-linux-x64.tar.gz` (D4)。
+   - `native/` の場所は変えない (§3 の「直下へ」はしない。CMake・CI・利用者の submodule のパスを動かさないため)。
+   - README・DESIGN・spec・docs を C++ 版だけの記述に直した。移植の経緯は `native/docs/port-notes/` とこの文書に残す。
 
 段階 2 が終われば、Consult は Canalis の npm 依存と Playwright なしで Notion 公開ページを取れる。
 Consult `_source/setup.mjs` の Canalis 部分 (npm ci・build・Chromium の導入) は、段階 6 で実行ファイルの用意に置き換える。

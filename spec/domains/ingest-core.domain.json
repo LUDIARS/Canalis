@@ -5,13 +5,13 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/core/(?:.*/)?[^/]+$"
+      "pathPattern": "(^|/)native/src/canalis/core/(?:.*/)?[^/]+$"
     },
     {
-      "pathPattern": "(^|/)src/save/(?:.*/)?[^/]+$"
+      "pathPattern": "(^|/)native/src/canalis/save/(?:.*/)?[^/]+$"
     },
     {
-      "pathPattern": "(^|/)src/runner/(?:.*/)?[^/]+$"
+      "pathPattern": "(^|/)native/src/canalis/runner/(?:.*/)?[^/]+$"
     },
     {
       "pathPattern": "(^|/)runners/(?:.*/)?[^/]+$"

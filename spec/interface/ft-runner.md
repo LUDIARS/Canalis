@@ -1,7 +1,7 @@
 # interface: FT runner 起動 contract (core 外プロセス)
 
-`FtSink` (core / TS) は学習を持たず、データセットを materialize して core 外の **runner** を起動するだけ。
-runner は Python (PEFT/Unsloth/transformers) 等、任意実装でよい。正本: `runners/ft/README.md` + `src/save/ft-writer.ts`。
+`FtSink` (Canalis core) は学習を持たず、データセットを materialize して core 外の **runner** を起動するだけ。
+runner は Python (PEFT/Unsloth/transformers) 等、任意実装でよい。正本: `runners/ft/README.md` + `native/src/canalis/save/ft_writer.hpp`。
 
 ## 起動契約
 
@@ -9,9 +9,9 @@ runner は Python (PEFT/Unsloth/transformers) 等、任意実装でよい。正�
 <command> [...args] --job <path/to/job.json>
 ```
 
-- `commandRunner(command, args, { cwd })` (`@ludiars/canalis/save`) がこの形で spawn する
-  (shell 非経由・引数配列・exit 購読)。
-- exit code 0 = 成功、非 0 = 失敗 (reject)。
+- `canalis::save::command_runner(command, args, cwd, timeout)` (`canalis::save`) がこの形で起動する
+  (shell 非経由・引数配列・終了を待つ。期限の既定は 24 時間)。
+- exit code 0 = 成功、非 0 = 失敗 (`std::runtime_error`、標準エラーの末尾を添える)。
 
 ## job.json (FtSink が出力 → runner が読む)
 

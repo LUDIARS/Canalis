@@ -1,6 +1,6 @@
 # Canalis FT runner 契約
 
-`FtSink`（Canalis core / TS）は学習を**持たない**。データセットを materialize し、
+`FtSink`（Canalis core、`native/src/canalis/save/ft_writer.hpp`）は学習を**持たない**。データセットを materialize し、
 ここに置く **runner（core 外）** を起動するだけ。実際の fine-tune は runner が行う。
 
 > core が LLM/ML 依存ゼロを保つための分離。runner は Python（PEFT/Unsloth/transformers）等
@@ -12,8 +12,8 @@
 <command> [...args] --job <path/to/job.json>
 ```
 
-`commandRunner(command, args, { cwd })`（`@ludiars/canalis/save`）がこの形で spawn する
-（shell 非経由・引数配列・exit 購読）。exit code 0 = 成功、非0 = 失敗。
+`canalis::save::command_runner(command, args, cwd, timeout)` がこの形で起動する
+（shell 非経由・引数配列・終了を待つ、期限の既定は 24 時間）。exit code 0 = 成功、非0 = 失敗。
 
 ## job.json（FtSink が出力）
 

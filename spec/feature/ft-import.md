@@ -3,12 +3,12 @@
 ## 目的
 
 収集・整形したデータを**ローカル LLM へ学習として取り込む**経路。③Save の sink の一種
-(`FtSink`, `accepts: 'ft'`) として実装する。A=分類器 / B=生成 LLM の両対応。
+(`save::FtSink`, `accepts: "ft"`) として実装する。A=分類器 / B=生成 LLM の両対応。
 
 > **core は学習を持たない** (LLM/ML 依存ゼロ)。`FtSink` がやるのはデータを書く + runner を起動する
 > だけ。実際の fine-tune は core 外の runner (Python: PEFT/Unsloth/transformers 等) が行う。
 
-## 振る舞い (`FtSink.write`)
+## 振る舞い (`FtSink::write_batch`)
 
 入力 = `FtBatch { task, examples, dataset?, model? }` →
 
@@ -26,14 +26,14 @@
 
 ## runner 起動
 
-- runner は注入 (`FtRunner = (job) => Promise<void>`)。
-- `commandRunner(command, args, {cwd})` が `<command> [...args] --job <jobPath>` で外部プロセス起動
-  (shell 非経由・引数配列・exit 購読、exit 0=成功 / 非 0=失敗で reject)。
-- 契約と参照 Python は `runners/ft/` (core 外、tsc 対象外)。
+- runner は注入 (`save::FtRunner = std::function<void(const FtJob&)>`、失敗は例外)。
+- `save::command_runner(command, args, cwd, timeout)` が `<command> [...args] --job <jobPath>` で外部プロセス起動
+  (shell 非経由・引数配列・終了を待つ、exit 0=成功 / 非 0=`std::runtime_error`。期限の既定は 24 時間)。
+- 契約と参照 Python は `runners/ft/` (core 外、CMake のビルド対象外)。
 
 ## 制約 / 現状
 
-- `FtSink` (TS) は実装済 + テスト済 (`test/ft-writer.test.ts`、runner は fake)。
+- `FtSink` は実装済 + テスト済 (`native/tests/save/writers_tests.cpp`、runner は偽物)。
 - 参照 runner `runners/ft/train.py` は causal-lm = Gemma (Unsloth QLoRA) 決めうちの雛形。
   classification 用 runner は未実装 (別 runner)。GPU/依存は環境次第 (WSL2/Linux + CUDA 前提)。
 

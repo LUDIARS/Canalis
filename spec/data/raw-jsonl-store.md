@@ -1,7 +1,7 @@
 # data: raw JSONL ストア (rawSave / replay の永続形)
 
-①の出力 `RawRecord[]` を verbatim 保存する永続データ。再処理 (replay) の起点になる。
-正本: `src/save/raw-writer.ts` (`JsonlRawSink` / `loadRawRecordsFromFile` / `loadRawRecordsFromDir`)。
+①の出力 `RawRecord` の列を verbatim 保存する永続データ。再処理 (replay) の起点になる。
+正本: `native/src/canalis/save/raw_writer.hpp` (`JsonlRawSink` / `load_raw_records_from_file` / `load_raw_records_from_dir`)。
 
 ## 保存形式
 
@@ -30,8 +30,8 @@ data/raw/notion/<databaseId>/<stamp>.jsonl
 
 ## 読み戻し (replay)
 
-- `loadRawRecordsFromFile(file)`: 1 本の JSONL を `RawRecord[]` に復元 (空行はスキップ)。
-- `loadRawRecordsFromDir(dir)`: ディレクトリ内の全 `*.jsonl` を**ファイル名昇順**で連結。
-- runner は `manifest.replayFrom` 指定 + `deps.replayLoader` 注入で、再クロールせず raw store から ②→③ を焼き直す。replay 時は raw を上書きしない。
+- `load_raw_records_from_file(file)`: 1 本の JSONL を `RawRecord` の列に復元 (空行はスキップ。壊れた行・必須項目の無い行は `std::runtime_error`)。
+- `load_raw_records_from_dir(dir)`: ディレクトリ内の全 `*.jsonl` を**ファイル名昇順**で連結。
+- runner は `manifest.replayFrom` 指定 + `deps.replay_loader` 注入で、再クロールせず raw store から ②→③ を焼き直す。replay 時は raw を上書きしない。
 
 関連: [data/raw-record.md](./raw-record.md) / [feature/replay.md](../feature/replay.md)

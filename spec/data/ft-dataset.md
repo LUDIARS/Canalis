@@ -1,7 +1,7 @@
 # data: FT データセット / ジョブ manifest (FtSink の出力)
 
 `FtSink` が `FtBatch` を materialize した永続データ。外部 FT runner の入力になる。
-正本: `src/save/ft-writer.ts` + `runners/ft/README.md`。
+正本: `native/src/canalis/save/ft_writer.hpp` + `runners/ft/README.md`。
 
 ## 配置レイアウト
 
@@ -11,7 +11,7 @@
   └── job.json     # ジョブ記述 (runner 入力)
 ```
 
-- `dir`: `FtSinkConfig.dir`。`dataset`: `FtBatch.dataset` (省略時 `default`)。
+- `dir`: `FtSinkConfig.dir`。`dataset`: `FtBatch.dataset` (省略時 `default`。出力先の 1 区間として検査し、`/` や `..` で外へ出る名前は拒否)。
 - `stamp`: 生成時刻 (ISO8601、`:` → `-`)。`FtSinkConfig.now` で注入可 (テスト決定性)。
 
 ## data.jsonl (1 行 1 例)

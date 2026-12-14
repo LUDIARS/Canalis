@@ -1,42 +1,43 @@
 # data: config.json (設定ストア)
 
-リポジトリ直下の `config.json` に保持する設定。`notion.token` のみ暗号化、非シークレットは平文。
-正本: `src/config/store.ts` + `src/config/crypto.ts`。
+作業ディレクトリ直下の `config.json` に保持する設定。`notion.token` のみ暗号化、非シークレットは平文。
+正本: `native/src/canalis/config/store.hpp` + `native/src/canalis/config/crypto.hpp`。
+形式は TS 版 (v0.9.0 まで) と同じで、TS 版で保存した config.json もそのまま読める。
 
 ## 保存先 / master 鍵
 
 - パス: env `CANALIS_CONFIG_PATH` → 無ければ `<cwd>/config.json` (`.gitignore` 済、コミットされない)。
 - master 鍵: env `CANALIS_MASTER_KEY` → 無ければマシン束縛値 `canalis:<hostname>:<username>`。
 
-## スキーマ (`CanalisConfig`)
+## スキーマ (JSON)
 
-```ts
-type CanalisConfig = {
-  notion?: {
-    tokenEnc?: EncryptedBlob;   // 暗号化済 integration token
-    version?: string;            // Notion-Version ヘッダ (非シークレット・平文)
-    minIntervalMs?: number;      // API 呼出最小間隔 ms (非シークレット・平文)
-  };
-};
+```jsonc
+{
+  "notion": {
+    "tokenEnc": { /* EncryptedBlob。暗号化済 integration token */ },
+    "version": "2022-06-28",     // Notion-Version ヘッダ (非シークレット・平文)
+    "minIntervalMs": 350         // API 呼出最小間隔 ms (非シークレット・平文)
+  }
+}
 ```
 
-CLI から触れるキー (`ConfigKey`): `notion.token` / `notion.version` / `notion.minIntervalMs`。
+すべて任意。CLI から触れるキー: `notion.token` / `notion.version` / `notion.minIntervalMs`。
 
 ## EncryptedBlob (暗号化トークン)
 
-salt 付き AES-256-GCM (Excubitor `src/secrets/crypto.ts` と同方式の移植)。全フィールド base64。
+salt 付き AES-256-GCM (Excubitor の secrets 暗号と同方式。OpenSSL の EVP で実装)。全フィールド base64。
 
-```ts
-type EncryptedBlob = { v: 1; salt: string; iv: string; tag: string; data: string };
+```jsonc
+{ "v": 1, "salt": "...", "iv": "...", "tag": "...", "data": "..." }
 ```
 
-- 鍵導出 = `scrypt(masterSecret, salt, 32)`。salt はレコード毎ランダム (16 bytes)、iv 12 bytes。
-- master 鍵が変わると復号失敗 → `getStoredToken()` は `null` を返す (throw しない)。
+- 鍵導出 = `scrypt(masterSecret, salt, 32)` (N=16384, r=8, p=1)。salt はレコード毎ランダム (16 bytes)、iv 12 bytes。
+- master 鍵が変わると復号失敗 → `config::get_stored_token()` は `std::nullopt` を返す (例外にしない)。
 
 ## 解決順 (crawl 時)
 
 - token: env `NOTION_TOKEN` 優先 → 無ければ `config.json` の暗号化トークンを復号。
-- 非シークレット: `applyNotionConfigToEnv()` が `version` → env `NOTION_VERSION`、
-  `minIntervalMs` → env `NOTION_MIN_INTERVAL_MS` に注入 (既存 env は上書きしない)。
+- 非シークレット: `config::notion_settings()` が env `NOTION_VERSION` / `NOTION_MIN_INTERVAL_MS` を優先し、
+  無ければ config の `version` / `minIntervalMs` を返す。Notion クライアントは env を書き換えず、この値を引数で受け取る。
 
 関連: [interface/cli.md](../interface/cli.md) (config サブコマンド) / [setup/configuration.md](../setup/configuration.md)
